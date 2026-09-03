@@ -58,6 +58,12 @@ public class AuditoriaComprobanteService {
                 clave.getCodigoSerie());
     }
 
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void registrarIntegracion(String accion, ComprobantePK clave,
+            Integer usuarioSistema, String detalle) {
+        registrar(accion, clave, usuarioSistema, detalle);
+    }
+
     @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
     public String capturarFoto(ComprobantePK clave) {
         return jdbc.queryForObject("""
