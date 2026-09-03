@@ -23,6 +23,7 @@ import javax.sql.DataSource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -73,7 +74,11 @@ public class ServicioController {
     @Autowired
     private UbicacionServicioService ubicacionServicioService;
     @Autowired
+    private GoogleMapsUbicacionService googleMapsUbicacionService;
+    @Autowired
     private AuditoriaEntidadService auditoriaEntidad;
+    @Autowired
+    private EliminacionEntidadService eliminacionEntidadService;
     private ReportGenerator reportGenerator;
 
     @GetMapping("/listar")
@@ -288,6 +293,7 @@ public class ServicioController {
     }
 
     @PostMapping("/guardar/{accion}")
+    @PreAuthorize("#accion != 'editar' || hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
     @Transactional
     public ResponseEntity<?> guardar(@RequestBody Servicio servicio, @PathVariable String accion) {
         // TimeZone.setDefault(TimeZone.getTimeZone("America/Asuncion"));
@@ -305,7 +311,32 @@ public class ServicioController {
             if (servicio.getOcupado() == null) {
                 servicio.setOcupado(servicioEncontrada.getOcupado());
             }
+            // Compatibilidad con clientes antiguos: si el campo no fue enviado,
+            // conservar el dato existente en lugar de reemplazarlo por NULL.
+            if (servicio.getObservacion() == null) {
+                servicio.setObservacion(servicioEncontrada.getObservacion());
+            }
         }
+        if (servicio.getUsuario() == null || servicio.getUsuario().getCodigoUsuario() == null) {
+            return ResponseEntity.badRequest().body(
+                    "Seleccione un usuario registrado antes de guardar el servicio.");
+        }
+        Usuario usuarioRegistrado = servicioUsuario.encontrar(
+                new Usuario(servicio.getUsuario().getCodigoUsuario()));
+        if (usuarioRegistrado == null) {
+            return ResponseEntity.badRequest().body(
+                    "El usuario seleccionado no existe. Busque y seleccione un usuario registrado.");
+        }
+        if (servicio.getSucursal() == null || servicio.getSucursal().getCodigoSucursal() == null) {
+            return ResponseEntity.badRequest().body("Seleccione una sucursal valida para el servicio.");
+        }
+        if (usuarioRegistrado.getSucursal() == null
+                || !usuarioRegistrado.getSucursal().getCodigoSucursal()
+                        .equals(servicio.getSucursal().getCodigoSucursal())) {
+            return ResponseEntity.badRequest().body(
+                    "El usuario seleccionado no pertenece a la sucursal del servicio.");
+        }
+        servicio.setUsuario(usuarioRegistrado);
         String cuentaCorriente[] = servicio.getCuentaCorriente().split("-");
         Integer numeroManzana = Integer.parseInt(cuentaCorriente[1]);
         Integer codigoSucursal = servicio.getSucursal().getCodigoSucursal();
@@ -526,6 +557,19 @@ public class ServicioController {
         }
     }
 
+    @PostMapping("/ubicacion/extraer")
+    @ResponseBody
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<?> extraerUbicacionGoogleMaps(
+            @RequestBody UbicacionPegadaSolicitud solicitud) {
+        try {
+            return ResponseEntity.ok(googleMapsUbicacionService.extraer(
+                    solicitud == null ? null : solicitud.valor()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(e.getMessage());
+        }
+    }
+
     private Servicio validarCuentaSucursal(String cuentaCorriente) {
         Servicio servicio = servicioServicio.encontrar(cuentaCorriente);
         if (servicio == null || !servicio.getSucursal().getCodigoSucursal()
@@ -541,9 +585,10 @@ public class ServicioController {
     public record ExoneracionSolicitud(String cuentaCorriente, LocalDate fechaDesdeNueva, String motivo) {}
     public record UbicacionSolicitud(String cuentaCorriente, BigDecimal latitud,
             BigDecimal longitud, BigDecimal precisionMetros, String metodo) {}
+    public record UbicacionPegadaSolicitud(String valor) {}
 
     @PostMapping("/editar")
-    @PreAuthorize("hasAnyAuthority('ROOT','ADMIN','ADMINISTRADOR','SUPERVISOR')")
+    @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
     public ResponseEntity<?> editar(@RequestBody Servicio servicio) {
         var servicioEncontrado = servicioServicio.encontrar(servicio.getCuentaCorriente());
         if (servicioEncontrado == null) {
@@ -553,24 +598,26 @@ public class ServicioController {
     }
 
     @DeleteMapping("/eliminar")
-    @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR')")
-    @Transactional
+    @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
     public ResponseEntity<?> eliminar(@RequestParam("id") String cuentaCorriente) {
         try {
             var respuesta = servicioServicio.encontrar(cuentaCorriente);
             if (respuesta == null) {
-                return ResponseEntity.status(HttpStatus.NO_CONTENT).body("Registro no encontrado!!");
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Cuenta no encontrada.");
+            }
+            if (!respuesta.getSucursal().getCodigoSucursal()
+                    .equals(getSucursalSession().getCodigoSucursal())) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body("No puede eliminar una cuenta de otra sucursal.");
             }
             Map<String, Object> datosAntes = auditoriaEntidad.cuenta(respuesta);
-            servicioServicio.eliminar(respuesta);
-            auditoriaEntidad.registrar("CUENTA", "ELIMINACION", cuentaCorriente,
-                    datosAntes, null, null);
-            return ResponseEntity.ok("Registro eliminado correctamente ");
-        } catch (Exception e) {
+            eliminacionEntidadService.eliminarCuenta(respuesta, datosAntes);
+            return ResponseEntity.ok("Cuenta eliminada correctamente.");
+        } catch (DataIntegrityViolationException e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body("Error al eliminar Cuenta: " + cuentaCorriente +" "+  e.getMessage());
+                    .body("No se puede eliminar la cuenta " + cuentaCorriente
+                            + " porque tiene comprobantes u otros registros relacionados.");
         }
-
     }
 
     @PostMapping("/extractoCuenta")

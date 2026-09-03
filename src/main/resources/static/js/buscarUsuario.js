@@ -1,5 +1,10 @@
 $(document).ready(function () {
 
+    $("#buscarUsuario").on("input", function () {
+        $("#codigoUsuario").val("");
+        $("#numeroDocumento").val("");
+    });
+
     $("#buscarUsuario").autocomplete({
         source: function (request, response) {
             let token = $("#token").val();
@@ -62,7 +67,7 @@ $(document).ready(function () {
                                 </td><td>  ${valor.numeroDocumento} 
                                  </td><td>  ${valor.nombre} ${valor.apellido??''}
                                 </td><td>  ${valor.celular} 
-                                 </td><td>  ${valor.telefono??''} 
+                                 </td><td>  ${valor.correo??''}
                                 </td><td>  ${valor.barrio} 
                                  </td><td>  ${valor.direccion} 
                                  </td><td>  ${valor.nombreSucursal} 

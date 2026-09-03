@@ -35,7 +35,7 @@ public class SifenApiClient {
 
     private Map<String,Object> cuerpo(Comprobante c,String referencia){
         Usuario u=c.getUsuario();BigDecimal total=BigDecimal.valueOf(c.getTotalImporte());
-        Map<String,Object> cliente=mapa("naturalezaReceptor",2,"tipoDocumento","1","numeroDocumento",u.getNumeroDocumento(),"nombre",u.getNombre(),"apellido",u.getApellido(),"razonSocial",c.getRazonSocial(),"telefono",u.getCelular()!=null?u.getCelular():u.getTelefono(),"direccion",u.getDireccion(),"paisId",1,"codigoCliente",String.valueOf(u.getCodigoUsuario()));
+        Map<String,Object> cliente=mapa("naturalezaReceptor",2,"tipoDocumento","1","numeroDocumento",u.getNumeroDocumento(),"nombre",u.getNombre(),"apellido",u.getApellido(),"razonSocial",c.getRazonSocial(),"telefono",u.getCelular(),"email",u.getCorreo(),"direccion",u.getDireccion(),"paisId",1,"codigoCliente",String.valueOf(u.getCodigoUsuario()));
         String descripcion="Servicio de recoleccion"+(c.getPeriodoPago()==null?"":" - "+c.getPeriodoPago());
         Map<String,Object> item=mapa("codigoInterno","RECOLECCION","descripcion",descripcion,"unidadMedida",77,"cantidad",BigDecimal.ONE,"precioUnitario",total,"descuento",BigDecimal.ZERO,"anticipo",BigDecimal.ZERO,"afectacionIva",1,"proporcionIva",100,"tasaIva",10);
         Map<String,Object> pago=mapa("medioPago",1,"descripcion","Cobro en Recoleccion","importe",total,"moneda","PYG");

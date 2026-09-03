@@ -9,6 +9,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpSession;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -53,7 +54,7 @@ public class AuditoriaEntidadService {
         datos.put("nombre", valor.getNombre());
         datos.put("apellido", valor.getApellido());
         datos.put("celular", valor.getCelular());
-        datos.put("telefono", valor.getTelefono());
+        datos.put("correo", valor.getCorreo());
         datos.put("barrio", valor.getBarrio());
         datos.put("direccion", valor.getDireccion());
         datos.put("observacion", valor.getObservacion());
@@ -97,6 +98,34 @@ public class AuditoriaEntidadService {
         datos.put("sucursal", valor.getSucursal() == null ? null
                 : valor.getSucursal().getCodigoSucursal());
         return datos;
+    }
+
+    public Map<String, Object> usuarioSistema(Integer codigoUsuarioSistema) {
+        if (codigoUsuarioSistema == null) return null;
+        List<Map<String, Object>> usuarios = jdbc.query("""
+                SELECT us.codigo_usuario_sistema, us.usuario,
+                       e.estado, s.sucursal
+                  FROM usuarios_sistema us
+                  JOIN estados e ON e.codigo_estado = us.codigo_estado
+                  JOIN sucursales s ON s.codigo_sucursal = us.codigo_sucursal
+                 WHERE us.codigo_usuario_sistema = ?
+                """, (rs, fila) -> {
+                    Map<String, Object> datos = new LinkedHashMap<>();
+                    datos.put("codigo", rs.getInt("codigo_usuario_sistema"));
+                    datos.put("nombre", rs.getString("usuario"));
+                    datos.put("estado", rs.getString("estado"));
+                    datos.put("sucursal", rs.getString("sucursal"));
+                    return datos;
+                }, codigoUsuarioSistema);
+        if (usuarios.isEmpty()) return null;
+        usuarios.get(0).put("roles", jdbc.queryForList("""
+                SELECT r.rol
+                  FROM detalle_usuario_sistema dus
+                  JOIN roles r ON r.codigo_rol = dus.codigo_rol
+                 WHERE dus.codigo_usuario_sistema = ?
+                 ORDER BY r.rol
+                """, String.class, codigoUsuarioSistema));
+        return usuarios.get(0);
     }
 
     private String serializar(Map<String, Object> valor) {

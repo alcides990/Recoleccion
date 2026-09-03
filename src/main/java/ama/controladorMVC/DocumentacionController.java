@@ -39,14 +39,14 @@ public class DocumentacionController {
                 "manual-de-usuario.docx", DOCX_MEDIA_TYPE, false);
     }
 
-    @PreAuthorize("hasAnyAuthority('ROOT', 'ADMINISTRADOR')")
+    @PreAuthorize("hasAuthority('ROOT')")
     @GetMapping("/tecnica/pdf")
     public ResponseEntity<Resource> verDocumentacionTecnica() throws IOException {
         return responder("documentacion/documentacion-tecnica-sistema.pdf",
                 "documentacion-tecnica-sistema.pdf", MediaType.APPLICATION_PDF, true);
     }
 
-    @PreAuthorize("hasAnyAuthority('ROOT', 'ADMINISTRADOR')")
+    @PreAuthorize("hasAuthority('ROOT')")
     @GetMapping("/tecnica/word")
     public ResponseEntity<Resource> descargarDocumentacionTecnica() throws IOException {
         return responder("documentacion/documentacion-tecnica-sistema.docx",

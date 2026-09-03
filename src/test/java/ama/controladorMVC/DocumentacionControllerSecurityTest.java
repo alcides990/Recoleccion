@@ -30,34 +30,29 @@ class DocumentacionControllerSecurityTest {
     private MockMvc mockMvc;
 
     @Test
-    void cualquierUsuarioAutenticadoPuedeVerYDescargarElManual() throws Exception {
+    void manualDisponibleParaTodoUsuarioAutenticado() throws Exception {
         MockHttpSession sesion = sesionConRol("SECRETARIO");
-
         mockMvc.perform(get("/documentacion").session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Manual de usuario")))
                 .andExpect(content().string(not(containsString("Documentación técnica"))));
-
         mockMvc.perform(get("/documentacion/manual/pdf").session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"));
     }
 
     @Test
-    void supervisorNoPuedeAccederALaDocumentacionTecnica() throws Exception {
-        mockMvc.perform(get("/documentacion/tecnica/pdf")
-                        .session(sesionConRol("SUPERVISOR")))
+    void administradorNoPuedeAccederALaDocumentacionTecnica() throws Exception {
+        mockMvc.perform(get("/documentacion/tecnica/pdf").session(sesionConRol("ADMINISTRADOR")))
                 .andExpect(status().isForbidden());
     }
 
     @Test
-    void administradorPuedeVerYDescargarLaDocumentacionTecnica() throws Exception {
-        MockHttpSession sesion = sesionConRol("ADMINISTRADOR");
-
+    void rootPuedeVerYDescargarLaDocumentacionTecnica() throws Exception {
+        MockHttpSession sesion = sesionConRol("ROOT");
         mockMvc.perform(get("/documentacion").session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("Documentación técnica")));
-
         mockMvc.perform(get("/documentacion/tecnica/pdf").session(sesion))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType("application/pdf"));
@@ -70,8 +65,7 @@ class DocumentacionControllerSecurityTest {
                 new UsernamePasswordAuthenticationToken(principal, "N/A", autoridades);
         MockHttpSession sesion = new MockHttpSession();
         sesion.setAttribute("usuarioSistema", new UsuarioSistema(1));
-        sesion.setAttribute(
-                HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
+        sesion.setAttribute(HttpSessionSecurityContextRepository.SPRING_SECURITY_CONTEXT_KEY,
                 new SecurityContextImpl(autenticacion));
         return sesion;
     }
