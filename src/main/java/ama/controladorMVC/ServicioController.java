@@ -72,6 +72,8 @@ public class ServicioController {
     private JdbcTemplate jdbcTemplate;
     @Autowired
     private UbicacionServicioService ubicacionServicioService;
+    @Autowired
+    private AuditoriaEntidadService auditoriaEntidad;
     private ReportGenerator reportGenerator;
 
     @GetMapping("/listar")
@@ -286,11 +288,13 @@ public class ServicioController {
     }
 
     @PostMapping("/guardar/{accion}")
+    @Transactional
     public ResponseEntity<?> guardar(@RequestBody Servicio servicio, @PathVariable String accion) {
         // TimeZone.setDefault(TimeZone.getTimeZone("America/Asuncion"));
         String mensaje = "Registro guardado correctamente ";
         // Verificar si la cuenta corriente ya se encuentra registrada
         Servicio servicioEncontrada = servicioServicio.encontrar(servicio.getCuentaCorriente());
+        Map<String, Object> datosAntes = auditoriaEntidad.cuenta(servicioEncontrada);
         if (servicioEncontrada != null && !accion.equals("editar")) {
             String nombreUsuario = servicioEncontrada.getUsuario().getNombre() + " " + servicioEncontrada.getUsuario().getApellido();
             mensaje = "La cuenta ya se encuentra registrada a nombre de: " + nombreUsuario;
@@ -313,6 +317,10 @@ public class ServicioController {
         servicio.setManzana(manzana);
         try {
             servicioServicio.guardar(servicio);
+            auditoriaEntidad.registrar("CUENTA",
+                    "editar".equals(accion) ? "MODIFICACION" : "ALTA",
+                    servicio.getCuentaCorriente(), datosAntes,
+                    auditoriaEntidad.cuenta(servicio), null);
             return ResponseEntity.ok("" + mensaje);
         } catch (DataAccessException e) {
             mensaje = "Ocurrio un error";
@@ -535,7 +543,7 @@ public class ServicioController {
             BigDecimal longitud, BigDecimal precisionMetros, String metodo) {}
 
     @PostMapping("/editar")
-    @PreAuthorize("hasAnyAuthority('ROOT','ADMIN')")
+    @PreAuthorize("hasAnyAuthority('ROOT','ADMIN','ADMINISTRADOR','SUPERVISOR')")
     public ResponseEntity<?> editar(@RequestBody Servicio servicio) {
         var servicioEncontrado = servicioServicio.encontrar(servicio.getCuentaCorriente());
         if (servicioEncontrado == null) {
@@ -546,13 +554,17 @@ public class ServicioController {
 
     @DeleteMapping("/eliminar")
     @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR')")
+    @Transactional
     public ResponseEntity<?> eliminar(@RequestParam("id") String cuentaCorriente) {
         try {
             var respuesta = servicioServicio.encontrar(cuentaCorriente);
             if (respuesta == null) {
                 return ResponseEntity.status(HttpStatus.NO_CONTENT).body("Registro no encontrado!!");
             }
+            Map<String, Object> datosAntes = auditoriaEntidad.cuenta(respuesta);
             servicioServicio.eliminar(respuesta);
+            auditoriaEntidad.registrar("CUENTA", "ELIMINACION", cuentaCorriente,
+                    datosAntes, null, null);
             return ResponseEntity.ok("Registro eliminado correctamente ");
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.CONFLICT)

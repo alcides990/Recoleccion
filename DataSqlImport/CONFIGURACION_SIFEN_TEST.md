@@ -1,45 +1,41 @@
-# Configuración pendiente para SIFEN TEST
+# Configuración de la API SIFEN
 
-La infraestructura de almacenamiento, envío, respuesta, auditoría y KUDE ya está implementada.
-Antes de habilitar la generación automática del Documento Electrónico se deben confirmar estos datos fiscales.
+Recolección no genera ni almacena localmente XML, eventos, respuestas o KUDE.
+Estas responsabilidades pertenecen al servicio SIFEN desacoplado. Por ese
+motivo no deben recrearse las antiguas tablas
+`factura_electronica_documentos` y `factura_electronica_eventos`.
 
-## Credenciales y seguridad
-
-- Archivo de certificado cliente PFX.
-- Contraseña del PFX.
-- CSC de pruebas y su identificador.
-- Mantener todos estos valores fuera del JAR y de Git.
-
-## Datos obligatorios del emisor/establecimiento
-
-- RUC y dígito verificador.
-- Razón social y nombre de fantasía.
-- Tipo de contribuyente.
-- Código de actividad económica y descripción.
-- Número de establecimiento SIFEN.
-- Código de departamento, distrito y ciudad conforme al catálogo SIFEN.
-- Dirección, número de casa, teléfono y correo.
-- Tipo de documento electrónico y tipo de transacción.
-- Moneda y condición de cambio.
-- Código de producto/servicio y unidad de medida.
-- Afectación y tasa de IVA aplicable al servicio de recolección.
-
-## Variables del servicio
+## Variables de Recolección
 
 ```properties
-SIFEN_ENABLED=false
-SIFEN_AMBIENTE=TEST
-SIFEN_STORAGE_ROOT=/opt/recoleccion/documentos/factura-electronica
-SIFEN_CERTIFICADO=/etc/recoleccion/sifen/certificado-test.pfx
-SIFEN_CERTIFICADO_PASSWORD=CAMBIAR
-SIFEN_CSC_ID=0001
-SIFEN_CSC=CAMBIAR
+RECOLECCION_SIFEN_API_ENABLED=false
+RECOLECCION_SIFEN_API_URL=http://127.0.0.1:8081
+RECOLECCION_SIFEN_API_KEY=CAMBIAR
+RECOLECCION_SIFEN_PUNTO_ID=1
+RECOLECCION_SIFEN_TIMBRADO_ID=1
 ```
 
-No activar `SIFEN_ENABLED=true` hasta cargar los datos fiscales anteriores y validar un DE contra los XSD del ambiente TEST.
+- `API_URL` identifica el servicio SIFEN.
+- `API_KEY` debe mantenerse fuera del JAR y de Git.
+- `PUNTO_ID` y `TIMBRADO_ID` son identificadores del catálogo administrado por
+  la API, no códigos internos de las tablas de Recolección.
 
-## Permisos del servidor
+Mantener `RECOLECCION_SIFEN_API_ENABLED=false` hasta verificar `/actuator/health`,
+las credenciales y una emisión completa en el ambiente de pruebas.
 
-El usuario `recoleccion` necesita lectura sobre el PFX y escritura sobre
-`/opt/recoleccion/documentos`. El PFX no debe estar dentro del directorio público ni del JAR.
+## Responsabilidad de cada sistema
 
+### Recolección
+
+- conserva usuarios, servicios y comprobantes de cobranza;
+- construye una referencia externa idempotente;
+- envía los datos de emisión a la API;
+- consulta el resultado devuelto por la API.
+
+### API SIFEN
+
+- administra emisor, establecimientos, puntos y timbrados electrónicos;
+- genera y firma el XML;
+- comunica el documento con SIFEN;
+- conserva CDC, estados, eventos, respuestas y KUDE;
+- expone la consulta por referencia externa.

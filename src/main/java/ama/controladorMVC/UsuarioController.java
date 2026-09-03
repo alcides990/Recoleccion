@@ -34,12 +34,14 @@ import ama.servicio.CiudadService;
 import ama.servicio.EstadoService;
 import ama.servicio.TipoDocumentoService;
 import ama.servicio.UsuarioService;
+import ama.servicio.AuditoriaEntidadService;
 import java.util.Arrays;
 import ama.dominio.UsuarioSistema;
 import jakarta.servlet.http.HttpSession;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.springframework.data.domain.Sort;
+import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Controller
@@ -70,6 +72,8 @@ public class UsuarioController {
 
     @Autowired
     private HttpSession httpSession;
+    @Autowired
+    private AuditoriaEntidadService auditoriaEntidad;
 
     @InitBinder
     public void initBinder(WebDataBinder binder) {
@@ -177,12 +181,19 @@ public class UsuarioController {
     }
 
     @PostMapping("/guardar")
+    @Transactional
     public String guardar(Usuario usuario) {
+        boolean alta = usuario.getCodigoUsuario() == null;
+        Usuario anterior = alta ? null : servicioUsuario.encontrar(usuario);
+        Map<String, Object> datosAntes = auditoriaEntidad.usuario(anterior);
         if (usuario.getCodigoUsuario() == null) {
             Integer codigoUsuario = servicioUsuario.getCodigoUsuario() + 1;
             usuario.setCodigoUsuario(codigoUsuario);
         }
         servicioUsuario.guardar(usuario);
+        auditoriaEntidad.registrar("USUARIO", alta ? "ALTA" : "MODIFICACION",
+                String.valueOf(usuario.getCodigoUsuario()), datosAntes,
+                auditoriaEntidad.usuario(usuario), null);
         return "redirect:/usuario/listar";
     }
 
@@ -209,11 +220,16 @@ public class UsuarioController {
 
 
     @PostMapping("/eliminar/{codigoUsuario}")
+    @Transactional
     public ResponseEntity<?> modal(Usuario usuario) {
            Usuario usuarioRecuperado= servicioUsuario.encontrar(usuario);
         try {
            if(usuarioRecuperado!=null){
-             servicioUsuario.eliminar(usuario);
+             Map<String, Object> datosAntes = auditoriaEntidad.usuario(usuarioRecuperado);
+             servicioUsuario.eliminar(usuarioRecuperado);
+             auditoriaEntidad.registrar("USUARIO", "ELIMINACION",
+                     String.valueOf(usuarioRecuperado.getCodigoUsuario()),
+                     datosAntes, null, null);
             return ResponseEntity.ok("Usuario eliminado correctamente !!");
            }else{
                return ResponseEntity.status(HttpStatus.CONFLICT)

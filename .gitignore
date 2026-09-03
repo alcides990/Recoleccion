@@ -39,6 +39,7 @@ build/
 /output/
 /classpath.txt
 /nbactions.tmp
+/tmp/
 /*.apk
 /*.sql
 /DataSqlImport/*_origen.csv

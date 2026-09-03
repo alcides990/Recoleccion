@@ -48,6 +48,7 @@ $(function () {
 
     const token = $('#token').val();
     const roles = String($('#roles').text() || '');
+    const esRoot = roles.includes('ROOT');
     const puedeEditar = roles.includes('ROOT') || roles.includes('ADMINISTRADOR')|| roles.includes('SUERVISOR');
     let accionActual = null;
     let cargandoEdicion = false;
@@ -172,6 +173,23 @@ $(function () {
         if (!respuesta.ok) {
             throw new Error(cuerpo?.mensaje || cuerpo?.message || cuerpo || 'No fue posible completar la operación.');
         }
+        return cuerpo;
+    };
+    const integrarSifen = async function (claves) {
+        const parametros = new URLSearchParams({
+            sucursal: claves.codigoSucursal,
+            punto: claves.codigoPuntoExpedicion,
+            tipo: claves.codigoTipoComprobante,
+            serie: claves.codigoSerie,
+            numero: claves.numeroComprobante
+        });
+        const respuesta = await fetch('/factura-electronica/api/integrar?' + parametros, {
+            method: 'POST', headers: {'X-CSRF-TOKEN': token}
+        });
+        const contenido = await respuesta.text();
+        let cuerpo;
+        try { cuerpo = contenido ? JSON.parse(contenido) : {}; } catch (error) { cuerpo = {mensaje: contenido}; }
+        if (!respuesta.ok) throw new Error(cuerpo.mensaje || cuerpo.message || 'No fue posible integrar el comprobante.');
         return cuerpo;
     };
     const clavesBoton = function (boton) {
@@ -335,9 +353,11 @@ $(function () {
                     const deshabilitado = anulado ? ' disabled' : '';
                     const editar = puedeEditar ? '<button type="button" class="btn-primario p-1 accion-v2" data-accion="editar" ' + datos + deshabilitado
                             + ' title="Editar comprobante" aria-label="Editar comprobante"><i class="fa-regular fa-pen-to-square"></i></button> ' : '';
+                    const sifen = esRoot && !anulado ? '<button type="button" class="btn btn-success btn-sm accion-v2" data-accion="sifen" ' + datos
+                            + ' title="Integrar con SIFEN API" aria-label="Integrar con SIFEN API"><i class="fa-solid fa-file-invoice"></i> SIFEN</button> ' : '';
                     return '<button type="button" class="btn-primario p-1 accion-v2" data-accion="imprimir" ' + datos
                             + ' title="Imprimir comprobante" aria-label="Imprimir comprobante"><i class="fa-solid fa-print"></i></button> '
-                            + editar
+                            + editar + sifen
                             + '<button type="button" class="btn-primario p-1 accion-v2" data-accion="anular" ' + datos + deshabilitado
                             + ' title="' + (anulado ? 'Comprobante anulado' : 'Anular comprobante') + '" aria-label="Anular comprobante"><i class="fa-solid fa-ban"></i></button>';
                 }
@@ -351,6 +371,20 @@ $(function () {
         const accion = boton.attr('data-accion');
         if (accion === 'imprimir') {
             abrirSelectorImpresion(clavesBoton(boton));
+            return;
+        }
+        if (accion === 'sifen') {
+            if (!window.confirm('¿Desea generar y procesar este comprobante mediante SIFEN API?')) return;
+            boton.prop('disabled', true);
+            try {
+                const resultado = await integrarSifen(clavesBoton(boton));
+                mostrarMensaje('success', 'SIFEN: ' + (resultado.estado || 'procesado')
+                        + ' · Documento ' + resultado.documentoId + ' · CDC ' + (resultado.cdc || 'pendiente'));
+            } catch (error) {
+                mostrarMensaje('danger', 'SIFEN: ' + error.message);
+            } finally {
+                boton.prop('disabled', false);
+            }
             return;
         }
         boton.prop('disabled', true);
@@ -399,6 +433,20 @@ $(function () {
             mostrarMensaje('danger', error.message);
         } finally {
             cargandoEdicion = false;
+            boton.prop('disabled', false);
+        }
+    });
+
+    $('#probarConexionSifen').on('click', async function () {
+        const boton = $(this).prop('disabled', true);
+        try {
+            const respuesta = await fetch('/factura-electronica/api/conexion');
+            const contenido = await respuesta.text();
+            if (!respuesta.ok) throw new Error(contenido || 'API no disponible');
+            mostrarMensaje('success', 'Conexión con SIFEN API disponible.');
+        } catch (error) {
+            mostrarMensaje('danger', 'No se pudo conectar con SIFEN API: ' + error.message);
+        } finally {
             boton.prop('disabled', false);
         }
     });

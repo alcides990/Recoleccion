@@ -225,7 +225,11 @@ public class FacturacionMovilController {
                 "numeroTimbrado", String.valueOf(x[1]),
                 "codigoSerie", ((Number) x[2]).intValue(),
                 "serie", String.valueOf(x[3]),
+                "modoEmision", String.valueOf(x[4]),
+                "numeroDesde", ((Number) x[5]).intValue(),
+                "numeroHasta", ((Number) x[6]).intValue(),
                 "nombre", "Timbrado " + x[1] + " · Serie " + x[3]
+                        + ("AUTOIMPRESOR".equals(String.valueOf(x[4])) ? " · Autoimpresor" : " · Manual")
         )).toList());
     }
 
@@ -362,7 +366,8 @@ public class FacturacionMovilController {
         if (tipoSeleccionado == null) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "El tipo de comprobante seleccionado no existe."));
         }
-        boolean facturaManual = "FACTURA MANUAL".equalsIgnoreCase(tipoSeleccionado.getNombreTipoComprobante().trim());
+        boolean facturaManual = tipoSeleccionado.getNombreTipoComprobante().trim()
+                .toUpperCase(java.util.Locale.ROOT).startsWith("FACTURA MANUAL");
         Integer numero = facturaManual ? entrada.getNumeroComprobante() : comprobantes.getNumeroComprobante(clave);
         if (numero == null || numero <= 0) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "Ingrese un número válido para la factura manual."));
@@ -404,7 +409,9 @@ public class FacturacionMovilController {
                 .numeroComprobante(numero).codigoPuntoExpedicion(entrada.getCodigoPuntoExpedicion())
                 .codigoTipoComprobante(entrada.getCodigoTipoComprobante())
                 .codigoCobrador(entrada.getCodigoCobrador()).codigoComision(entrada.getCodigoComision())
-                .codigoCondicionVenta(entrada.getCodigoCondicionVenta()).fechaPago(LocalDate.now())
+                .codigoCondicionVenta(entrada.getCodigoCondicionVenta())
+                .fechaPago(facturaManual && entrada.getFechaComprobante() != null
+                        ? entrada.getFechaComprobante() : LocalDate.now())
                 .pagoHasta(estado.getPagoHasta()).cantidadDeuda(deuda).cantidadPago(entrada.getCantidadPago())
                 .codigoCategoria(servicio.getCategoria().getCodigoCategoria()).tarifa(estado.getTarifa())
                 .recargoPago(recargo).saldoAnterior(estado.getSaldoAnterior()).totalImporte(totalCobrado)
@@ -414,7 +421,7 @@ public class FacturacionMovilController {
         if (!guardado.getStatusCode().is2xxSuccessful()) return guardado;
         return ResponseEntity.ok(Map.of(
                 "mensaje", "Comprobante guardado correctamente.",
-                "numeroComprobante", numero,
+                "numeroComprobante", comprobante.getNumeroComprobante(),
                 "codigoSucursal", usuario.getSucursal().getCodigoSucursal(),
                 "codigoPuntoExpedicion", entrada.getCodigoPuntoExpedicion(),
                 "codigoTipoComprobante", entrada.getCodigoTipoComprobante(),

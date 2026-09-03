@@ -768,3 +768,24 @@
         flex-direction: column;
     }
 }
+.sifen-integracion-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.25rem;
+    border: 1px solid #b9d9ca;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #f2fbf6, #ffffff);
+}
+.sifen-integracion-panel > div { display: flex; align-items: center; gap: .9rem; }
+.sifen-integracion-panel .sifen-integracion-acciones { flex-wrap: wrap; justify-content: flex-end; }
+.sifen-integracion-panel h4 { margin: 0 0 .15rem; font-size: 1.05rem; }
+.sifen-integracion-panel p { margin: 0; color: #52635b; }
+.sifen-integracion-icon {
+    display: grid; place-items: center; width: 42px; height: 42px;
+    border-radius: 12px; background: #198754; color: #fff; font-size: 1.15rem;
+}
+@media (max-width: 767px) {
+    .sifen-integracion-panel { align-items: stretch; flex-direction: column; }
+}

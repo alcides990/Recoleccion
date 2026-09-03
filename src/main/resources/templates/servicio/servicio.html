@@ -64,9 +64,8 @@
                                         th:data-id="${servicio.cuentaCorriente}" title="Ubicación del servicio">
                                     <i class="fa-solid fa-location-dot"></i>
                                 </button>
-                                <a sec:authorize="hasAnyAuthority('ADMIN','ROOT')" id="editar"
-                                   th:data-id="${servicio.cuentaCorriente}" class="btn btn-info btn-sm"
-                                   data-bs-toggle="modal" data-bs-target="#servicioModal">
+                                <a sec:authorize="hasAnyAuthority('ADMIN','ROOT','ADMINISTRADOR','SUPERVISOR')" id="editar"
+                                   th:data-id="${servicio.cuentaCorriente}" class="btn btn-info btn-sm">
                                     <i class="fa-regular fa-pen-to-square fa-lg"></i>
                                 </a>
                                 <a id="eliminar" data-url="/servicio/eliminar" th:data-id="${servicio.cuentaCorriente}"
@@ -275,6 +274,9 @@
                                 </div>
                                 <div class="col-12">
                                     <label class="form-label" for="categoria">Categoría</label>
+                                    <input type="search" id="buscarCategoriaServicio" class="form-control mb-2"
+                                           placeholder="Filtrar categorías por nombre o tarifa"
+                                           autocomplete="off" aria-controls="categoria">
                                     <select th:object="${categoria}" class="form-select" id="categoria" name="categoria">
                                         <option th:each="categoria : ${categorias}" th:value="${categoria.codigoCategoria}"
                                                 th:text="${categoria.nombreCategoria}+' '+${categoria.tarifa}" />

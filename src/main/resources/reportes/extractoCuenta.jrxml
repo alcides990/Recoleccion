@@ -13,14 +13,18 @@
 	<queryString>
 		<![CDATA[SELECT c.`numero_comprobante`, c.`cuenta_corriente`, c.`cantidad_pago`, c.`fecha_pago`,  c.`razon_social`, c.`total_importe`,
  s.direccion, c.`periodo_pago`, cate.categoria, cate.tarifa,
- fn_pagar_desde($P{cuentaCorriente}) AS pago_desde, fn_mes_deuda($P{cuentaCorriente}, $P{codigoSucursal}  ) AS cantidad_deuda,
- fn_recargo($P{cuentaCorriente}, $P{codigoSucursal} ) AS recargo
+ fn_pagar_desde(CONVERT($P{cuentaCorriente} USING utf8mb4) COLLATE utf8mb4_0900_ai_ci) AS pago_desde,
+ fn_mes_deuda(CONVERT($P{cuentaCorriente} USING utf8mb4) COLLATE utf8mb4_0900_ai_ci, $P{codigoSucursal}) AS cantidad_deuda,
+ fn_recargo(CONVERT($P{cuentaCorriente} USING utf8mb4) COLLATE utf8mb4_0900_ai_ci, $P{codigoSucursal}) AS recargo
  FROM comprobantes c
 JOIN servicios AS s
-  ON s.cuenta_corriente= c.cuenta_corriente
+  ON s.cuenta_corriente = c.cuenta_corriente
+ AND s.codigo_sucursal = c.codigo_sucursal
  JOIN categorias cate
-   ON cate.codigo_categoria=s.codigo_categoria
-WHERE c.cuenta_corriente=$P{cuentaCorriente}
+   ON cate.codigo_categoria = s.codigo_categoria
+  AND cate.codigo_sucursal = s.codigo_sucursal
+WHERE c.cuenta_corriente = CONVERT($P{cuentaCorriente} USING utf8mb4) COLLATE utf8mb4_0900_ai_ci
+  AND c.codigo_sucursal = $P{codigoSucursal}
 ORDER BY c.fecha_pago DESC, c.fecha_emision DESC, c.numero_comprobante DESC]]>
 	</queryString>
 	<field name="numero_comprobante" class="java.lang.Integer">

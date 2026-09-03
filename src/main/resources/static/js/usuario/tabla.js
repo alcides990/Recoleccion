@@ -1,7 +1,9 @@
 $(function () {
     const token = $('#token').val();
     const roles = String($('#roles').text() || '');
-    const puedeAdministrar = roles.includes('ROOT') || roles.includes('ADMINISTRADOR');
+    const puedeEditar = roles.includes('ROOT') || roles.includes('ADMINISTRADOR')
+            || roles.includes('SUPERVISOR');
+    const puedeEliminar = roles.includes('ROOT') || roles.includes('ADMINISTRADOR');
     const escapar = valor => $('<div>').text(valor ?? '').html();
 
     $('#tablaUsuarios').DataTable({
@@ -65,9 +67,14 @@ $(function () {
                 searchable: false,
                 className: 'text-center text-nowrap',
                 render: function (_, __, fila) {
-                    if (!puedeAdministrar) return '';
-                    return '<a href="/usuario/editar/' + fila.codigo + '" class="btn btn-info btn-sm" title="Editar usuario" aria-label="Editar usuario"><i class="fa-regular fa-pen-to-square"></i></a> '
-                            + '<button type="button" id="eliminar" data-url="/usuario/eliminar/" data-id="' + fila.codigo + '" class="btn btn-danger btn-sm" title="Eliminar usuario" aria-label="Eliminar usuario"><i class="fa-solid fa-trash-can"></i></button>';
+                    let acciones = '';
+                    if (puedeEditar) {
+                        acciones += '<a href="/usuario/editar/' + fila.codigo + '" class="btn btn-info btn-sm" title="Editar usuario" aria-label="Editar usuario"><i class="fa-regular fa-pen-to-square"></i></a> ';
+                    }
+                    if (puedeEliminar) {
+                        acciones += '<button type="button" id="eliminar" data-url="/usuario/eliminar/" data-id="' + fila.codigo + '" class="btn btn-danger btn-sm" title="Eliminar usuario" aria-label="Eliminar usuario"><i class="fa-solid fa-trash-can"></i></button>';
+                    }
+                    return acciones;
                 }
             }
         ],

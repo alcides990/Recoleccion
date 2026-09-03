@@ -57,6 +57,8 @@
                                 class="fa-solid fa-file-circle-check"></i> Tipos de comprobante</a></li>
                     <li sec:authorize="hasAnyAuthority('ROOT','ADMINISTRADOR')"><a th:href="@{/sucursal/listar}"><i
                                 class="fa-solid fa-building"></i> Sucursales</a></li>
+                    <li sec:authorize="hasAnyAuthority('ROOT','ADMINISTRADOR')"><a th:href="@{/auditoria-entidades}"><i
+                                class="fa-solid fa-clock-rotate-left"></i> Auditoría operativa</a></li>
                     <li sec:authorize="hasAnyAuthority('ROOT')"><a th:href="@{/ciudad/listar}"><i
                                 class="fa-solid fa-city"></i> Ciudades</a></li>
                 </ul>
@@ -80,6 +82,12 @@
                 <li>
                     <a sec:authorize="hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR','SECRETARIO')" th:href="@{/reporte}">
                         <i class="fa-solid fa-chart-column"></i> REPORTES
+                    </a>
+                </li>
+                <hr />
+                <li>
+                    <a th:href="@{/documentacion}">
+                        <i class="fa-solid fa-circle-question"></i> AYUDA Y DOCUMENTACIÓN
                     </a>
                 </li>
                 <hr />

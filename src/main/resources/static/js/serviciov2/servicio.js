@@ -28,22 +28,46 @@ import {consultar, guardar, eliminarRegistro, limpiar, mostrarAlerta, tabulador,
               return `${dia}-${mes}-${anio}`;
           };
 
+          const categoriasServicio = $('#categoria option').map(function () {
+              return {valor: this.value, texto: $(this).text()};
+          }).get();
+
+          function filtrarCategoriasServicio(filtro = '', valorSeleccionado = '') {
+              const termino = String(filtro).trim().toLocaleLowerCase('es');
+              const opciones = categoriasServicio.filter(item => !termino
+                          || item.texto.toLocaleLowerCase('es').includes(termino)
+                          || String(item.valor) === String(valorSeleccionado));
+              const select = $('#categoria').empty();
+              opciones.forEach(item => select.append(new Option(item.texto, item.valor)));
+              if (valorSeleccionado !== '') select.val(String(valorSeleccionado));
+          }
+
+          $('#buscarCategoriaServicio').on('input', function () {
+              filtrarCategoriasServicio(this.value, $('#categoria').val() || '');
+          });
+
+          function mostrarErrorCarga(mensaje) {
+              $('#contenedor-alertas').html(
+                      '<div class="alert alert-danger" role="alert"><i class="fa-solid fa-triangle-exclamation"></i> '
+                      + $('<div>').text(mensaje || 'No se pudieron recuperar los datos').html() + '</div>');
+          }
+
           $(document).on('click', '.estado-cuenta', async function () {
               const cuentaCorriente = $(this).data('id');
-              const modal = new bootstrap.Modal(document.getElementById('estadoCuentaModal'));
+              const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('estadoCuentaModal'));
               $('#estadoCuentaError').addClass('d-none').text('');
               $('#estadoCuentaContenido').addClass('d-none');
               $('#verEstadoCuentaCompleto').attr('href', '/servicio/estadoCuenta?cuentaCorriente=' + encodeURIComponent(cuentaCorriente));
               $('#estadoSuspensiones,#estadoExoneraciones,#estadoPagos')
                       .attr('data-id', cuentaCorriente)
                       .data('id', cuentaCorriente);
-              modal.show();
-
               try {
                   const respuesta = await fetch('/servicio/estadoCuenta/resumen?cuentaCorriente='
                           + encodeURIComponent(cuentaCorriente) + '&_=' + Date.now(), {cache: 'no-store'});
                   if (!respuesta.ok) {
-                      throw new Error(await respuesta.text() || 'No se pudo consultar el estado de cuenta');
+                      const detalle = respuesta.status === 403 ? 'No tiene permiso para consultar este estado de cuenta'
+                              : (await respuesta.text() || 'No se pudo consultar el estado de cuenta');
+                      throw new Error(detalle);
                   }
                   const resumen = await respuesta.json();
                   $('#resumenCuenta').text(resumen.cuentaCorriente);
@@ -57,8 +81,9 @@ import {consultar, guardar, eliminarRegistro, limpiar, mostrarAlerta, tabulador,
                   $('#resumenRecargo').val(formatoNumero.format(resumen.recargo));
                   $('#resumenTotal').val(formatoNumero.format(resumen.totalDeuda));
                   $('#estadoCuentaContenido').removeClass('d-none');
+                  modal.show();
               } catch (error) {
-                  $('#estadoCuentaError').removeClass('d-none').text(error.message);
+                  mostrarErrorCarga(error.message);
               }
           });
 
@@ -69,6 +94,8 @@ import {consultar, guardar, eliminarRegistro, limpiar, mostrarAlerta, tabulador,
           $("#btnAgrerar").click(function (event) {
               event.preventDefault();
               limpiar(campos);
+              $('#buscarCategoriaServicio').val('');
+              filtrarCategoriasServicio();
               $("#confirmacionModalLabel").text("Nuevo servicio");
               $("#cuentaCorriente").prop("readonly", false);
               $("#fechaInicio").prop("disabled", false);
@@ -93,10 +120,16 @@ import {consultar, guardar, eliminarRegistro, limpiar, mostrarAlerta, tabulador,
                           $("#numeroDocumento").val(respuesta.usuario.numeroDocumento);
                           $("#codigoUsuario").val(respuesta.usuario.codigoUsuario);
                           $("#buscarUsuario").val(respuesta.usuario.nombre + ' ' + respuesta.usuario.apellido);
-                          $("#categoria").val(respuesta.categoria.codigoCategoria);
+                          $('#buscarCategoriaServicio').val('');
+                          filtrarCategoriasServicio('', respuesta.categoria.codigoCategoria);
                           $("#estado").val(respuesta.estado.codigoEstado);
                           $("#direccion").val(respuesta.direccion);
                           $("#accion").val("editar");
+                          bootstrap.Modal.getOrCreateInstance(document.getElementById('servicioModal')).show();
+                      })
+                      .catch(function () {
+                          // consultar() ya presenta el error en el contenedor principal.
+                          // El modal permanece cerrado porque no se recuperaron datos válidos.
                       });
           });
           $('#frm-servicio').submit(function (event) {
