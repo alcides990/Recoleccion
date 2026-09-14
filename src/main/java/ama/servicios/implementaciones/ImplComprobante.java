@@ -103,7 +103,8 @@ public class ImplComprobante implements ComprobanteService {
     @Transactional(readOnly = true)
     @Override
     public Page<Comprobante> getComprobantesCuenta(Pageable page, Servicio servicio) {
-        return comprobanteDao.getComprobantesCuenta(page, servicio.getCuentaCorriente());
+        return comprobanteDao.getComprobantesCuenta(page, servicio.getCuentaCorriente(),
+                servicio.getSucursal().getCodigoSucursal());
     }
 
     @Override
@@ -129,6 +130,11 @@ public class ImplComprobante implements ComprobanteService {
     @Override
     public Optional<Comprobante> getUltimoComprobanteCuentaActivo(String cuentaCorriente) {
         return comprobanteDao.getUltimoComprobanteCuentaActivo(cuentaCorriente);
+    }
+
+    @Override
+    public Optional<Comprobante> getUltimoComprobanteCuentaActivo(String cuentaCorriente, Integer codigoSucursal) {
+        return comprobanteDao.getUltimoComprobanteCuentaActivo(cuentaCorriente, codigoSucursal);
     }
 
     @Override

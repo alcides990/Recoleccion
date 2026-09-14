@@ -77,7 +77,7 @@ $(function () {
         serverSide: true,
         searching: true,
         searchDelay: 350,
-        scrollX: true,
+       
         autoWidth: false,
         pageLength: 25,
         lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],

@@ -5,6 +5,7 @@ import ama.servicio.RecorridoCobradorService;
 import jakarta.servlet.http.HttpSession;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -42,6 +43,21 @@ public class SeguimientoMovilController {
                 codigoSucursalSesion()));
     }
 
+    @GetMapping("/permanencias/estado")
+    public ResponseEntity<Map<String,Object>> estadoPermanencias(@RequestParam String idDispositivo){
+        return ResponseEntity.ok(recorridoCobradorService.estadoPermanenciasDispositivo(
+                idDispositivo,codigoSucursalSesion()));
+    }
+
+    @PostMapping("/permanencias")
+    public ResponseEntity<Map<String,Object>> registrarPermanencia(@RequestBody Permanencia solicitud){
+        UsuarioSistema usuario=(UsuarioSistema)httpSession.getAttribute("usuarioSistema");
+        return ResponseEntity.ok(recorridoCobradorService.registrarPermanenciaDispositivo(
+                solicitud.idDispositivo(),solicitud.idSincronizacion(),solicitud.latitud(),solicitud.longitud(),
+                solicitud.fechaLlegada(),solicitud.fechaSalida(),codigoSucursalSesion(),
+                usuario.getCodigoUsuarioSistema()));
+    }
+
     @PostMapping("/{recorrido}/puntos")
     public ResponseEntity<Map<String, Boolean>> registrarPunto(
             @PathVariable Long recorrido,
@@ -54,10 +70,22 @@ public class SeguimientoMovilController {
                 solicitud.longitud(),
                 solicitud.precisionMetros(),
                 solicitud.velocidadMetrosSegundo(),
+                solicitud.rumboGrados(),
                 solicitud.fechaDispositivo(),
                 codigoSucursalSesion());
 
         return ResponseEntity.ok(Map.of("registrado", registrado));
+    }
+
+    @PostMapping("/{recorrido}/puntos/lote")
+    public ResponseEntity<Map<String, Object>> registrarPuntos(
+            @PathVariable Long recorrido,
+            @RequestBody LotePuntos solicitud) {
+        return ResponseEntity.ok(recorridoCobradorService.registrarPuntosDispositivo(
+                solicitud.idDispositivo(),
+                recorrido,
+                solicitud.puntos(),
+                codigoSucursalSesion()));
     }
 
     @ExceptionHandler({IllegalArgumentException.class, IllegalStateException.class})
@@ -80,7 +108,14 @@ public class SeguimientoMovilController {
             BigDecimal longitud,
             BigDecimal precisionMetros,
             BigDecimal velocidadMetrosSegundo,
+            BigDecimal rumboGrados,
             LocalDateTime fechaDispositivo) {
     }
-}
 
+    public record LotePuntos(String idDispositivo, List<Punto> puntos) {
+    }
+
+    public record Permanencia(String idDispositivo,String idSincronizacion,
+            BigDecimal latitud,BigDecimal longitud,LocalDateTime fechaLlegada,
+            LocalDateTime fechaSalida) {}
+}

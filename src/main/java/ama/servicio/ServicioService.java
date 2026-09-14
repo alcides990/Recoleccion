@@ -26,4 +26,6 @@ public interface ServicioService {
 
     public Servicio encontrar(String cuentaCorriente);
 
+    public Servicio encontrar(String cuentaCorriente, Integer codigoSucursal);
+
 }

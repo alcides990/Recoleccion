@@ -92,6 +92,9 @@ public class Comprobante implements Serializable {
     @Column(name = "serie_fiscal", length = 20)
     private String serieFiscal;
 
+    @Column(name = "cuenta_corriente", nullable = false)
+    private String cuentaCorriente;
+
     @JsonProperty(access = JsonProperty.Access.READ_WRITE)
     @JoinColumn(name = "codigo_cobrador", referencedColumnName = "codigo_cobrador", nullable = false)
     @ManyToOne(fetch = FetchType.LAZY)
@@ -121,7 +124,10 @@ public class Comprobante implements Serializable {
     private PuntoExpedicion puntoExpedicion;
 
     @JsonIgnore
-    @JoinColumn(name = "cuenta_corriente", referencedColumnName = "cuenta_corriente", nullable = false)
+    @JoinColumns({
+        @JoinColumn(name = "cuenta_corriente", referencedColumnName = "cuenta_corriente", nullable = false, insertable = false, updatable = false),
+        @JoinColumn(name = "codigo_sucursal", referencedColumnName = "codigo_sucursal", nullable = false, insertable = false, updatable = false)
+    })
     @ManyToOne(fetch = FetchType.LAZY)
     private Servicio servicio;
 

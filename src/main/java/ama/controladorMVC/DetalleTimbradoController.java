@@ -14,6 +14,7 @@ import ama.servicio.SerieService;
 import ama.servicio.TimbradoService;
 import ama.servicio.SucursalService;
 import jakarta.servlet.http.HttpSession;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -79,7 +80,7 @@ public class DetalleTimbradoController {
             redirect.addFlashAttribute("error", "No se encontró el detalle de timbrado solicitado.");
             return "redirect:/detalleTimbrado/listar";
         }
-        cargarCombos(model, sucursal);
+        cargarCombos(model, detalle);
         model.addAttribute("detalle", detalle);
         model.addAttribute("edicion", true);
         return "detalleTimbrado/formulario";
@@ -100,11 +101,19 @@ public class DetalleTimbradoController {
             return "redirect:/detalleTimbrado/listar";
         }
         PuntoExpedicionPK puntoId = new PuntoExpedicionPK(codigoSucursal, codigoPuntoExpedicion);
-        if (puntoService.encontrar(puntoId) == null || timbradoService.encontrar(new Timbrado(codigoTimbrado)) == null) {
+        Timbrado timbradoSeleccionado = timbradoService.encontrar(new Timbrado(codigoTimbrado));
+        if (puntoService.encontrar(puntoId) == null || timbradoSeleccionado == null) {
             redirect.addFlashAttribute("error", "El timbrado o punto de expedición seleccionado no existe.");
             return "redirect:/detalleTimbrado/listar";
         }
         DetalleTimbradoPK id = new DetalleTimbradoPK(codigoTimbrado, codigoPuntoExpedicion, codigoSucursal);
+        boolean esEdicion = detalleDao.existsById(id);
+        if (!esEdicion && (timbradoSeleccionado.getEstado() == null
+                || timbradoSeleccionado.getEstado().getCodigoEstado() == null
+                || timbradoSeleccionado.getEstado().getCodigoEstado() != 1)) {
+            redirect.addFlashAttribute("error", "Solo se puede seleccionar un timbrado activo.");
+            return "redirect:/detalleTimbrado/listar";
+        }
         String modo = modoEmision == null ? "MANUAL" : modoEmision.trim().toUpperCase();
         if (!("MANUAL".equals(modo) || "AUTOIMPRESOR".equals(modo))
                 || numeroDesde == null || numeroHasta == null || numeroDesde < 1
@@ -147,10 +156,16 @@ public class DetalleTimbradoController {
         return "redirect:/detalleTimbrado/listar";
     }
 
-    private void cargarCombos(Model model, Integer sucursalEdicion) {
+    private void cargarCombos(Model model, DetalleTimbrado detalleEdicion) {
         UsuarioSistema usuario = usuario();
         model.addAttribute("titulo", "Detalle de timbrado");
-        model.addAttribute("timbrados", timbradoService.listar());
+        List<Timbrado> timbrados = new ArrayList<>(timbradoService.listarActivos());
+        if (detalleEdicion != null && detalleEdicion.getTimbrado() != null
+                && timbrados.stream().noneMatch(t -> t.getCodigoTimbrado()
+                        .equals(detalleEdicion.getTimbrado().getCodigoTimbrado()))) {
+            timbrados.add(detalleEdicion.getTimbrado());
+        }
+        model.addAttribute("timbrados", timbrados);
         model.addAttribute("series", serieService.listar());
         model.addAttribute("estados", estadoService.findByEstadoIn(List.of("Activo", "Inactivo", "Anulado")));
         if (usuario.getCodigoUsuarioSistema() == 0) {

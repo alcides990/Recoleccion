@@ -383,11 +383,9 @@ $(function () {
         renderer: 'bootstrap',
         processing: true,
         serverSide: true,
-        searching: true,
-        scrollX: true,
-        scrollCollapse: true,
+        searching: true, 
         autoWidth: false,
-        pageLength: 25,
+        pageLength: 10,
         lengthMenu: [[10, 25, 50, 100], [10, 25, 50, 100]],
         pagingType: 'full_numbers',
         dom: "<'row g-3 align-items-center mb-3'<'col-md-6'l><'col-md-6'f>>"

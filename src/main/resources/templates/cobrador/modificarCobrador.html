@@ -58,13 +58,20 @@
                         </div>
                         <div class="col-sm-3">
                             <label class="form-label" for="sucursal">Sucursal</label>
-                            <div class="cobrador-input-wrap">
+                            <div class="cobrador-input-wrap" th:if="${esRoot}">
                                 <i class="fa-solid fa-building" aria-hidden="true"></i>
-                                <select id="sucursal" th:object="${sucursal}" class="form-select" name="sucursal">
+                                <select id="sucursal" class="form-select" name="sucursal.codigoSucursal">
                                     <option th:each="sucursal : ${sucursal}"
                                             th:value="${sucursal.codigoSucursal}"
-                                            th:text="${sucursal.nombreSucursal} + ' ' + ${sucursal.ciudad.nombreCiudad}"></option>
+                                            th:text="${sucursal.nombreSucursal} + ' ' + ${sucursal.ciudad.nombreCiudad}"
+                                            th:selected="${cobrador.sucursal != null and sucursal.codigoSucursal == cobrador.sucursal.codigoSucursal}"></option>
                                 </select>
+                            </div>
+                            <div class="cobrador-input-wrap" th:if="${!esRoot}">
+                                <i class="fa-solid fa-building" aria-hidden="true"></i>
+                                <input id="sucursal" class="form-control" type="text"
+                                       th:value="${sucursalSesion.nombreSucursal} + ' ' + ${sucursalSesion.ciudad.nombreCiudad}"
+                                       readonly>
                             </div>
                         </div>
                         <div class="col-sm-3">

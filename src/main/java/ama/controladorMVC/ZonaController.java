@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.WebDataBinder;
@@ -104,19 +105,10 @@ public class ZonaController {
 
     @GetMapping("/agregar")
     public String agregar(Model model) {
-        model.addAttribute("titulo", "zona");
-        
         Zona zona = new Zona();
+        zona.setSucursal(getSucursalSession());
         model.addAttribute("zona", zona);
-        
-        var cobradores = cobradorService.listarIsEstadoActivo(getSucursalSession());
-        model.addAttribute("cobradores", cobradores);
-
-        var sucursales = servicioSucursal.listar();
-        model.addAttribute("sucursales", sucursales);
-
-        var ciudad = servicioCiudad.listarCiudad();
-        model.addAttribute("ciudad", ciudad);
+        cargarFormulario(model);
         return "zona/modificarZona";
     }
 
@@ -148,12 +140,7 @@ public class ZonaController {
             throw  new Error("Zona no encontrada ");
         }
         model.addAttribute("zona", zona);
-
-        model.addAttribute("cobradores",cobradorService.listarIsEstadoActivo(getSucursalSession()));
-        
-        model.addAttribute("sucursales",zona.getSucursal());
-        
-        model.addAttribute("ciudad", zona.getSucursal().getCiudad());
+        cargarFormulario(model);
         
         return "zona/modificarZona";
     }
@@ -182,5 +169,20 @@ public class ZonaController {
 
     private Sucursal getSucursalSession() {
         return getUserSession().getSucursal();
+    }
+
+    private void cargarFormulario(Model model) {
+        boolean root = esRoot();
+        model.addAttribute("titulo", "zona");
+        model.addAttribute("esRoot", root);
+        model.addAttribute("sucursalSesion", getSucursalSession());
+        model.addAttribute("cobradores", cobradorService.listarIsEstadoActivo(getSucursalSession()));
+        model.addAttribute("sucursales", root ? servicioSucursal.listar() : List.of(getSucursalSession()));
+        model.addAttribute("ciudad", servicioCiudad.listarCiudad());
+    }
+
+    private boolean esRoot() {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(autoridad -> "ROOT".equals(autoridad.getAuthority()));
     }
 }

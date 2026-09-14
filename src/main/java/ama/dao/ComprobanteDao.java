@@ -167,7 +167,7 @@ public interface ComprobanteDao extends JpaRepository<Comprobante, ComprobantePK
                 JOIN FETCH c.usuario AS usu
                 JOIN FETCH c.servicio AS servi
                 JOIN FETCH c.estado AS e
-               WHERE servi.cuentaCorriente=?1
+               WHERE servi.cuentaCorriente = ?1
                ORDER BY  c.fechaEmision DESC
                       """, countQuery = """
                                         SELECT COUNT(c) FROM Comprobante c 
@@ -175,6 +175,27 @@ public interface ComprobanteDao extends JpaRepository<Comprobante, ComprobantePK
                                         WHERE servi.cuentaCorriente=?1
                                         """)
      Page<Comprobante> getComprobantesCuenta(Pageable paget, String cuentaCorriente);
+
+     @Query(value = """
+               SELECT c FROM Comprobante AS c
+                JOIN FETCH c.puntoExpedicion AS pe
+                JOIN FETCH pe.sucursal AS suc
+                JOIN FETCH c.tipoComprobante AS tc
+                JOIN FETCH c.usuario AS usu
+                JOIN FETCH c.servicio AS servi
+                JOIN FETCH c.estado AS e
+               WHERE servi.cuentaCorriente = ?1
+                 AND suc.codigoSucursal = ?2
+               ORDER BY  c.fechaEmision DESC
+                      """, countQuery = """
+                                        SELECT COUNT(c) FROM Comprobante c
+                                        JOIN c.puntoExpedicion AS pe
+                                        JOIN pe.sucursal AS suc
+                                        JOIN c.servicio AS servi
+                                        WHERE servi.cuentaCorriente = ?1
+                                          AND suc.codigoSucursal = ?2
+                                        """)
+     Page<Comprobante> getComprobantesCuenta(Pageable paget, String cuentaCorriente, Integer codigoSucursal);
 
      // Encontrar comprobante por ComprobantePK
      @Query("""
@@ -224,6 +245,22 @@ public interface ComprobanteDao extends JpaRepository<Comprobante, ComprobantePK
                   LIMIT 1
                """, nativeQuery = true)
      Optional<Comprobante> getUltimoComprobanteCuentaActivo(String cuentaCorriente);
+
+     @Query(value = """
+                 SELECT c.*
+                   FROM comprobantes c
+                  WHERE c.cuenta_corriente = ?1
+                    AND c.codigo_sucursal = ?2
+                    AND c.codigo_estado = 1
+                  ORDER BY c.fecha_emision DESC,
+                           c.numero_comprobante DESC,
+                           c.codigo_sucursal DESC,
+                           c.codigo_punto_expedicion DESC,
+                           c.codigo_serie DESC,
+                           c.codigo_tipo_comprobante DESC
+                  LIMIT 1
+               """, nativeQuery = true)
+     Optional<Comprobante> getUltimoComprobanteCuentaActivo(String cuentaCorriente, Integer codigoSucursal);
      
      @Query(value = "SELECT fn_pagar_desde(?1)",
              nativeQuery = true)
@@ -231,9 +268,9 @@ public interface ComprobanteDao extends JpaRepository<Comprobante, ComprobantePK
 
      @Query(value = """
                  SELECT fn_pagar_desde(?1), c.saldo
-                   FROM comprobantes c
-                  WHERE c.cuenta_corriente = ?1
-                    AND c.codigo_estado = 1
+                                   FROM comprobantes c
+                                  WHERE c.cuenta_corriente = ?1
+                                     AND c.codigo_estado = 1
                   ORDER BY c.fecha_emision DESC,
                            c.numero_comprobante DESC,
                            c.codigo_sucursal DESC,
@@ -249,6 +286,7 @@ public interface ComprobanteDao extends JpaRepository<Comprobante, ComprobantePK
                         COALESCE((SELECT c.saldo
                                     FROM comprobantes c
                                    WHERE c.cuenta_corriente = ?1
+                                     AND c.codigo_sucursal = ?2
                                      AND c.codigo_estado = 1
                                    ORDER BY c.fecha_emision DESC,
                                             c.numero_comprobante DESC

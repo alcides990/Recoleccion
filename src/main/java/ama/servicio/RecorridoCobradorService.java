@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RecorridoCobradorService {
 
     private final JdbcTemplate jdbcTemplate;
+    private static final long PERMANENCIA_MINIMA_SEGUNDOS = 20L * 60L;
 
     @Transactional
     public Map<String,Object> registrarDispositivo(String id,String nombre,Integer sucursal){validarIdDispositivo(id);jdbcTemplate.update("""
@@ -117,10 +118,66 @@ public class RecorridoCobradorService {
     }
 
     @Transactional
+    public Map<String,Object> estadoPermanenciasDispositivo(String id,Integer sucursal){
+        Map<String,Object> device=consultarDispositivo(id,sucursal);
+        jdbcTemplate.update("UPDATE dispositivos_cobrador SET ultima_conexion=CURRENT_TIMESTAMP WHERE id_dispositivo=?",id);
+        boolean activo=estaActivo(device.get("activo"));Object cobrador=device.get("codigoCobrador");
+        Map<String,Object> estado=new LinkedHashMap<>();estado.put("dispositivoActivo",activo);
+        estado.put("vinculado",cobrador!=null);estado.put("codigoCobrador",cobrador);
+        estado.put("habilitado",activo&&cobrador!=null);return estado;
+    }
+
+    @Transactional
+    public Map<String,Object> registrarPermanenciaDispositivo(String id,String sync,
+            BigDecimal lat,BigDecimal lon,LocalDateTime llegada,LocalDateTime salida,
+            Integer sucursal,Integer usuarioSistema){
+        validarIdDispositivo(id);
+        Map<String,Object> device=estadoDispositivo(id,sucursal);Object cobrador=device.get("codigoCobrador");
+        if(cobrador==null)throw new IllegalStateException("El dispositivo no está asociado a un cobrador");
+        if(lat==null||lon==null||lat.compareTo(BigDecimal.valueOf(-90))<0||lat.compareTo(BigDecimal.valueOf(90))>0
+                ||lon.compareTo(BigDecimal.valueOf(-180))<0||lon.compareTo(BigDecimal.valueOf(180))>0)
+            throw new IllegalArgumentException("Coordenadas inválidas");
+        if(llegada==null||salida==null||salida.isBefore(llegada))throw new IllegalArgumentException("Fechas de permanencia inválidas");
+        long segundos=Duration.between(llegada,salida).getSeconds();
+        if(segundos<PERMANENCIA_MINIMA_SEGUNDOS)throw new IllegalArgumentException("La permanencia debe ser de al menos 20 minutos");
+        String identificador=sync==null?"":sync.trim();
+        try{identificador=UUID.fromString(identificador).toString();}catch(Exception e){throw new IllegalArgumentException("Identificador de sincronización inválido");}
+        Integer codigoCobrador=((Number)cobrador).intValue();String observacion="PERMANENCIA AUTOMÁTICA "+identificador;
+        List<Long> existentes=jdbcTemplate.queryForList("SELECT codigo_recorrido FROM recorridos_cobrador WHERE codigo_cobrador=? AND observacion=? ORDER BY codigo_recorrido DESC LIMIT 1",Long.class,codigoCobrador,observacion);
+        Long recorrido;
+        if(existentes.isEmpty()){
+            jdbcTemplate.update("""
+                    INSERT INTO recorridos_cobrador
+                        (codigo_cobrador,estado,observacion,fecha_inicio,fecha_fin,
+                         codigo_usuario_registro,codigo_usuario_inicio,codigo_usuario_fin,
+                         origen_registro,origen_inicio,origen_fin)
+                    VALUES (?,'FINALIZADO',?,?,?,?,?,?,'APP','APP','APP')
+                    """,codigoCobrador,observacion,llegada,salida,usuarioSistema,usuarioSistema,usuarioSistema);
+            recorrido=jdbcTemplate.queryForObject("SELECT LAST_INSERT_ID()",Long.class);
+        }else recorrido=existentes.get(0);
+        String llegadaId=UUID.nameUUIDFromBytes((identificador+":llegada").getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        String salidaId=UUID.nameUUIDFromBytes((identificador+":salida").getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+        guardarPuntoPermanencia(llegadaId,recorrido,id,lat,lon,llegada);
+        guardarPuntoPermanencia(salidaId,recorrido,id,lat,lon,salida);
+        jdbcTemplate.update("UPDATE recorridos_cobrador SET fecha_inicio=LEAST(fecha_inicio,?),fecha_fin=GREATEST(fecha_fin,?) WHERE codigo_recorrido=?",llegada,salida,recorrido);
+        return Map.of("registrado",true,"codigoRecorrido",recorrido,"duracionSegundos",segundos);
+    }
+
+    private void guardarPuntoPermanencia(String sync,Long recorrido,String dispositivo,BigDecimal lat,BigDecimal lon,LocalDateTime fecha){
+        jdbcTemplate.update("""
+                INSERT INTO puntos_recorrido_cobrador
+                    (id_sincronizacion,codigo_recorrido,id_dispositivo,latitud,longitud,
+                     precision_metros,velocidad_metros_segundo,fecha_dispositivo,origen)
+                VALUES (?,?,?,?,?,NULL,NULL,?,'APP')
+                ON DUPLICATE KEY UPDATE fecha_dispositivo=VALUES(fecha_dispositivo),latitud=VALUES(latitud),longitud=VALUES(longitud)
+                """,sync,recorrido,dispositivo,lat,lon,fecha);
+    }
+
+    @Transactional
     public boolean registrarPuntoDispositivo(String idDispositivo, Long codigoRecorrido,
             String idSincronizacion, BigDecimal latitud, BigDecimal longitud,
-            BigDecimal precision, BigDecimal velocidad, LocalDateTime fecha,
-            Integer codigoSucursal) {
+            BigDecimal precision, BigDecimal velocidad, BigDecimal rumbo,
+            LocalDateTime fecha, Integer codigoSucursal) {
         Map<String, Object> dispositivo = estadoDispositivo(
                 idDispositivo, codigoSucursal);
         Object codigoCobrador = dispositivo.get("codigoCobrador");
@@ -139,7 +196,8 @@ public class RecorridoCobradorService {
         }
 
         boolean registrado = registrarPunto(codigoRecorrido, idSincronizacion,
-                latitud, longitud, precision, velocidad, fecha, codigoSucursal, "APP");
+                latitud, longitud, precision, velocidad, rumbo, fecha,
+                codigoSucursal, "APP");
         if (registrado) {
             jdbcTemplate.update("""
                     UPDATE puntos_recorrido_cobrador
@@ -148,6 +206,46 @@ public class RecorridoCobradorService {
                     """, idDispositivo, idSincronizacion);
         }
         return registrado;
+    }
+
+    @Transactional
+    public Map<String, Object> registrarPuntosDispositivo(String idDispositivo,
+            Long codigoRecorrido,
+            List<ama.controladorMVC.SeguimientoMovilController.Punto> puntos,
+            Integer codigoSucursal) {
+        if (puntos == null || puntos.isEmpty()) {
+            throw new IllegalArgumentException("No se recibieron puntos GPS");
+        }
+        if (puntos.size() > 100) {
+            throw new IllegalArgumentException(
+                    "El lote no puede superar 100 puntos GPS");
+        }
+
+        int registrados = 0;
+        int duplicados = 0;
+        for (ama.controladorMVC.SeguimientoMovilController.Punto punto : puntos) {
+            boolean registrado = registrarPuntoDispositivo(
+                    idDispositivo,
+                    codigoRecorrido,
+                    punto.idSincronizacion(),
+                    punto.latitud(),
+                    punto.longitud(),
+                    punto.precisionMetros(),
+                    punto.velocidadMetrosSegundo(),
+                    punto.rumboGrados(),
+                    punto.fechaDispositivo(),
+                    codigoSucursal);
+            if (registrado) {
+                registrados++;
+            } else {
+                duplicados++;
+            }
+        }
+        return Map.of(
+                "registrado", registrados > 0,
+                "recibidos", puntos.size(),
+                "registrados", registrados,
+                "duplicados", duplicados);
     }
 
     private Map<String, Object> estadoDispositivo(String idDispositivo,
@@ -247,6 +345,7 @@ public class RecorridoCobradorService {
                        latitud, longitud,
                        precision_metros AS precisionMetros,
                        velocidad_metros_segundo AS velocidadMetrosSegundo,
+                       rumbo_grados AS rumboGrados,
                        fecha_dispositivo AS fechaDispositivo,
                        fecha_recepcion AS fechaRecepcion,
                        origen
@@ -261,6 +360,7 @@ public class RecorridoCobradorService {
         verificarRecorrido(recorrido,sucursal,false);int size=Math.max(10,Math.min(tamano,200));int page=Math.max(0,pagina);Long total=jdbcTemplate.queryForObject("SELECT COUNT(*) FROM puntos_recorrido_cobrador WHERE codigo_recorrido=?",Long.class,recorrido);long count=total==null?0:total;List<Map<String,Object>> content=jdbcTemplate.queryForList("""
                 SELECT codigo_punto AS codigoPunto,id_dispositivo AS idDispositivo,latitud,longitud,
                        precision_metros AS precisionMetros,velocidad_metros_segundo AS velocidadMetrosSegundo,
+                       rumbo_grados AS rumboGrados,
                        fecha_dispositivo AS fechaDispositivo,fecha_recepcion AS fechaRecepcion,origen
                 FROM puntos_recorrido_cobrador WHERE codigo_recorrido=?
                 ORDER BY fecha_dispositivo DESC,codigo_punto DESC LIMIT ? OFFSET ?
@@ -294,6 +394,7 @@ public class RecorridoCobradorService {
                        s.direccion
                 FROM ubicaciones_servicio u
                 JOIN servicios s ON s.cuenta_corriente = u.cuenta_corriente
+                               AND s.codigo_sucursal = u.codigo_sucursal
                 JOIN usuarios us ON us.codigo_usuario = s.codigo_usuario
                 WHERE s.codigo_sucursal = ?
                 """, (rs, fila) -> new LugarServicio(
@@ -461,9 +562,10 @@ public class RecorridoCobradorService {
     public boolean registrarPunto(Long codigoRecorrido, String idSincronizacion,
             BigDecimal latitud,
             BigDecimal longitud, BigDecimal precisionMetros,
-            BigDecimal velocidadMetrosSegundo, LocalDateTime fechaDispositivo,
-            Integer codigoSucursal, String origen) {
-        validarCoordenadas(latitud, longitud, precisionMetros, velocidadMetrosSegundo);
+            BigDecimal velocidadMetrosSegundo, BigDecimal rumboGrados,
+            LocalDateTime fechaDispositivo, Integer codigoSucursal, String origen) {
+        validarCoordenadas(latitud, longitud, precisionMetros,
+                velocidadMetrosSegundo, rumboGrados);
         String identificador = normalizarIdSincronizacion(idSincronizacion);
         Map<String, Object> recorrido = verificarRecorrido(
                 codigoRecorrido, codigoSucursal, true);
@@ -482,11 +584,12 @@ public class RecorridoCobradorService {
                 INSERT INTO puntos_recorrido_cobrador
                     (id_sincronizacion, codigo_recorrido,
                      latitud, longitud, precision_metros,
-                     velocidad_metros_segundo, fecha_dispositivo, origen)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                     velocidad_metros_segundo, rumbo_grados,
+                     fecha_dispositivo, origen)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, identificador, codigoRecorrido,
                 latitud, longitud, precisionMetros,
-                velocidadMetrosSegundo,
+                velocidadMetrosSegundo, rumboGrados,
                 fechaDispositivo == null ? LocalDateTime.now() : fechaDispositivo,
                 normalizarOrigen(origen));
         return true;
@@ -532,7 +635,8 @@ public class RecorridoCobradorService {
     }
 
     private void validarCoordenadas(BigDecimal latitud, BigDecimal longitud,
-            BigDecimal precisionMetros, BigDecimal velocidadMetrosSegundo) {
+            BigDecimal precisionMetros, BigDecimal velocidadMetrosSegundo,
+            BigDecimal rumboGrados) {
         if (latitud == null || longitud == null) {
             throw new IllegalArgumentException("Indique la latitud y la longitud");
         }
@@ -549,6 +653,10 @@ public class RecorridoCobradorService {
         }
         if (velocidadMetrosSegundo != null && velocidadMetrosSegundo.signum() < 0) {
             throw new IllegalArgumentException("La velocidad no puede ser negativa");
+        }
+        if (rumboGrados != null && (rumboGrados.signum() < 0
+                || rumboGrados.compareTo(BigDecimal.valueOf(360)) >= 0)) {
+            throw new IllegalArgumentException("El rumbo debe estar entre 0 y 359.99 grados");
         }
     }
 

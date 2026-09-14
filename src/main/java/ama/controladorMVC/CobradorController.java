@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
@@ -119,17 +120,9 @@ public class CobradorController {
     @GetMapping("/agregar")
     public String agregar(Model modelo) {
         var cobrador = new Cobrador();
+        cobrador.setSucursal(getSucursalSession());
         modelo.addAttribute("cobrador", cobrador);
-
-        var sucursales = servicioSucursal.listar();
-        modelo.addAttribute("sucursal", sucursales);
-
-        var ciudades = servicioCiudad.listarCiudad();
-        modelo.addAttribute("ciudad", ciudades);
-
-        var estado = servicioEstado.listar();
-        modelo.addAttribute("estado", estado);
-        modelo.addAttribute("titulo", "Cobrador");
+        cargarFormulario(modelo);
 
         return "cobrador/modificarCobrador";
     }
@@ -137,15 +130,16 @@ public class CobradorController {
     @PostMapping("/guardar")
     public String guardar(@Valid Cobrador cobrador,
             BindingResult resul, SessionStatus status,
-            RedirectAttributes flash) {
+            RedirectAttributes flash, Model model) {
         if (resul.hasFieldErrors()) {
+            cargarFormulario(model);
             return "cobrador/modificarCobrador";
         }
         if (cobrador.getCodigoCobrador() == null) {
             Integer codigoCobrador = servicioCobrador.getCodigoCobrador() + 1;
             cobrador.setCodigoCobrador(codigoCobrador);
         }
-        cobrador.setSucursal(getSucursalSession());
+        cobrador.setSucursal(resolverSucursal(cobrador));
         flash.addFlashAttribute("info", "Registro guardado correctamente!!");
         status.setComplete();
         servicioCobrador.guardar(cobrador);
@@ -161,14 +155,7 @@ public class CobradorController {
             throw new Error("Cobrar no encontrado ");
         }
         model.addAttribute("cobrador", cobrador);
-        var sucursal = cobrador.getSucursal();
-        model.addAttribute("sucursal", sucursal);
-        var ciudad = cobrador.getSucursal().getCiudad();
-        model.addAttribute("ciudad", ciudad);
-
-        var estado = servicioEstado.findByEstadoIn(Arrays.asList("ACTIVO", "INACTIVO"));
-        model.addAttribute("estado", estado);
-        model.addAttribute("titulo", "Cobrador");
+        cargarFormulario(model);
 
         return "cobrador/modificarCobrador";
     }
@@ -200,5 +187,37 @@ public class CobradorController {
 
     private Sucursal getSucursalSession() {
         return getUserSession().getSucursal();
+    }
+
+    private void cargarFormulario(Model modelo) {
+        boolean root = esRoot();
+        modelo.addAttribute("esRoot", root);
+        modelo.addAttribute("sucursalSesion", getSucursalSession());
+        modelo.addAttribute("sucursal", root ? servicioSucursal.listar() : List.of(getSucursalSession()));
+        modelo.addAttribute("ciudad", servicioCiudad.listarCiudad());
+        modelo.addAttribute("estado", servicioEstado.findByEstadoIn(Arrays.asList("ACTIVO", "INACTIVO")));
+        modelo.addAttribute("titulo", "Cobrador");
+    }
+
+    private Sucursal resolverSucursal(Cobrador cobrador) {
+        if (!esRoot()) {
+            return getSucursalSession();
+        }
+        Integer codigoSucursal = cobrador.getSucursal() == null
+                ? null
+                : cobrador.getSucursal().getCodigoSucursal();
+        if (codigoSucursal == null) {
+            return getSucursalSession();
+        }
+        Sucursal sucursal = servicioSucursal.encontrar(new Sucursal(codigoSucursal));
+        if (sucursal == null) {
+            throw new RuntimeException("Sucursal no encontrada");
+        }
+        return sucursal;
+    }
+
+    private boolean esRoot() {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(autoridad -> "ROOT".equals(autoridad.getAuthority()));
     }
 }

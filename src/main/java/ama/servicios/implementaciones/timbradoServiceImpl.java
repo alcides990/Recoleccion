@@ -20,6 +20,12 @@ public class timbradoServiceImpl implements TimbradoService {
         return (List<Timbrado>) timbradoDao.findAll();
     }
 
+    @Transactional(readOnly = true)
+    @Override
+    public List<Timbrado> listarActivos() {
+        return timbradoDao.listarActivos();
+    }
+
     @Transactional
     @Override
     public Timbrado guardar(Timbrado timbrado) {

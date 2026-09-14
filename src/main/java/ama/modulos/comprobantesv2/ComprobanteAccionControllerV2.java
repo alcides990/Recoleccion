@@ -291,6 +291,7 @@ public class ComprobanteAccionControllerV2 {
         String datosAnteriores = auditoria.capturarFoto(comprobante.getComprobantePK());
         if (cambiaCuenta) {
             comprobante.setServicio(servicioDestino);
+            comprobante.setCuentaCorriente(servicioDestino.getCuentaCorriente());
         }
         comprobante.setUsuario(usuarioComprobante);
         comprobante.setRazonSocial(nombreCompleto(usuarioComprobante));
@@ -337,8 +338,9 @@ public class ComprobanteAccionControllerV2 {
         if (esAnulado(comprobante)) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", "El comprobante ya se encuentra anulado."));
         }
-        var ultimoActivo = comprobantes.findFirstByServicio_CuentaCorrienteAndEstado_CodigoEstadoOrderByFechaEmisionDesc(
-                comprobante.getServicio().getCuentaCorriente(), 1);
+        var ultimoActivo = comprobantes.findFirstByServicio_CuentaCorrienteAndComprobantePK_PuntoExpedicionPK_CodigoSucursalAndEstado_CodigoEstadoOrderByFechaEmisionDesc(
+                comprobante.getServicio().getCuentaCorriente(),
+                comprobante.getComprobantePK().getPuntoExpedicionPK().getCodigoSucursal(), 1);
         if (ultimoActivo.isEmpty() || !mismoComprobante(comprobante.getComprobantePK(), ultimoActivo.get().getComprobantePK())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", "Solo se puede anular el último comprobante activo de la cuenta corriente."));
         }
@@ -375,7 +377,7 @@ public class ComprobanteAccionControllerV2 {
         if (cuenta == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ingrese una cuenta corriente.");
         }
-        Servicio servicio = servicios.encontrar(cuenta);
+        Servicio servicio = servicios.encontrar(cuenta, usuarioSesion.getSucursal().getCodigoSucursal());
         if (servicio == null || servicio.getSucursal() == null
                 || servicio.getUsuario() == null || servicio.getCategoria() == null
                 || !Objects.equals(servicio.getSucursal().getCodigoSucursal(),
@@ -490,8 +492,9 @@ public class ComprobanteAccionControllerV2 {
     }
 
     private boolean esUltimoActivo(Comprobante comprobante) {
-        var ultimoActivo = comprobantes.findFirstByServicio_CuentaCorrienteAndEstado_CodigoEstadoOrderByFechaEmisionDesc(
-                comprobante.getServicio().getCuentaCorriente(), 1);
+        var ultimoActivo = comprobantes.findFirstByServicio_CuentaCorrienteAndComprobantePK_PuntoExpedicionPK_CodigoSucursalAndEstado_CodigoEstadoOrderByFechaEmisionDesc(
+                comprobante.getServicio().getCuentaCorriente(),
+                comprobante.getComprobantePK().getPuntoExpedicionPK().getCodigoSucursal(), 1);
         return ultimoActivo.isPresent()
                 && mismoComprobante(comprobante.getComprobantePK(), ultimoActivo.get().getComprobantePK());
     }

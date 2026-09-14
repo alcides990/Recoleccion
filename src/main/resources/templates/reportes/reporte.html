@@ -28,6 +28,28 @@
                     </a>
                 </div>
                 <div class="col-md-6 col-xl-4">
+                    <a class="reporte-opcion text-decoration-none" th:href="@{/reporte/ingresos-v2/comparativo}"
+                       title="Ver comparativo de cobranza">
+                        <span class="reporte-opcion-icon"><i class="fa-solid fa-chart-simple"></i></span>
+                        <span class="reporte-opcion-contenido">
+                            <strong>Comparativo de cobranza</strong>
+                            <small>Compare dos períodos por monto o cantidad.</small>
+                        </span>
+                        <i class="fa-solid fa-chevron-right reporte-opcion-flecha" aria-hidden="true"></i>
+                    </a>
+                </div>
+                <div class="col-md-6 col-xl-4">
+                    <button class="reporte-opcion" type="button" data-bs-toggle="modal" data-bs-target="#rg90-ventas-modal"
+                            data-bs-placement="top" title="Exportar ventas RG90">
+                        <span class="reporte-opcion-icon"><i class="fa-solid fa-file-zipper"></i></span>
+                        <span class="reporte-opcion-contenido">
+                            <strong>Exportación RG90</strong>
+                            <small>Genera el ZIP mensual de ventas para Marangatu.</small>
+                        </span>
+                        <i class="fa-solid fa-chevron-right reporte-opcion-flecha" aria-hidden="true"></i>
+                    </button>
+                </div>
+                <div class="col-md-6 col-xl-4">
                     <button class="reporte-opcion" type="button" data-bs-toggle="modal" data-bs-target="#ingresos-modal"
                             data-bs-placement="top" title="Ver reporte de cobranza">
                         <span class="reporte-opcion-icon"><i class="fa-solid fa-hand-holding-dollar"></i></span>
@@ -131,6 +153,51 @@
                 </div>
             </section>
         </main>
+
+        <div class="modal fade" id="rg90-ventas-modal" tabindex="-1" aria-labelledby="tituloRg90Ventas"
+             data-bs-backdrop="static" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered" role="document">
+                <div class="modal-content reporte-modal">
+                    <div class="modal-header">
+                        <h3 class="form-title modal-title" id="tituloRg90Ventas">Exportación RG90 ventas</h3>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="mensaje-alerta" id="contenedor-alertas-rg90"></div>
+                    <form id="frm-rg90-ventas" th:action="@{/reporte/rg90/ventas}" method="post">
+                        <div class="modal-body reporte-modal-body">
+                            <p class="reporte-modal-descripcion">Genera un archivo CSV zipeado, sin cabecera, para importar ventas en Marangatu.</p>
+                            <div class="row g-3">
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="rg90-periodo">Período</label>
+                                    <input class="form-control" id="rg90-periodo" name="periodo" type="month" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="rg90-tipo-comprobante">Tipo comprobante</label>
+                                    <select class="form-select" id="rg90-tipo-comprobante" name="codigoTipoComprobante">
+                                        <option value="0">Todos</option>
+                                        <option th:each="tipoComprobante : ${tiposComprobante}"
+                                                th:value="${tipoComprobante.codigoTipoComprobante}"
+                                                th:text="${tipoComprobante.nombreTipoComprobante}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="rg90-identificador">Identificador</label>
+                                    <input class="form-control text-uppercase" id="rg90-identificador"
+                                           name="identificador" type="text" maxlength="5" value="V0001"
+                                           pattern="[A-Za-z0-9]{1,5}" required>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer reporte-modal-footer">
+                            <button type="button" class="btn reporte-btn-secundario" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="submit" class="btn reporte-btn-primario">
+                                <i class="fa-solid fa-file-arrow-down"></i> Descargar ZIP
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
 
         <div class="modal fade" id="egresos-modal" tabindex="-1" aria-labelledby="tituloEgresos"
              data-bs-backdrop="static" aria-hidden="true">
@@ -430,7 +497,7 @@
         <footer th:replace="~{layout/layout :: footer}"></footer>
         <script src="/js/validarFormulario.js"></script>
         <script type="module">
-            import { tabulador, tabular, getReporte } from '/js/modulos.js';
+            import { tabulador, tabular, getReporte, mostrarAlerta } from '/js/modulos.js';
             import { datePickerInit } from '/js/utils.js';
 
             datePickerInit('#ingresos-desde');
@@ -456,6 +523,7 @@
                 $('#comisiones-hasta').val(fechaFormateada);
                 $('#egresos-desde').val(fechaFormateada);
                 $('#egresos-hasta').val(fechaFormateada);
+                $('#rg90-periodo').val(año + '-' + mes);
             }
 
             function actualizarSeguimientoCobrador() {
@@ -519,6 +587,61 @@
                 getReporte(datos,
                         '/egresos/reporte', '#contenedor-alertas-egresos',
                         $(formulario).find('button[type="submit"]'));
+            });
+
+            $('#frm-rg90-ventas').on('submit', async (event) => {
+                event.preventDefault();
+                const formulario = event.currentTarget;
+                const boton = $(formulario).find('button[type="submit"]');
+                const contenidoOriginal = boton.html();
+                boton.prop('disabled', true)
+                        .html('<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> Generando…');
+                $('#contenedor-alertas-rg90').empty();
+                try {
+                    const response = await fetch('/reporte/rg90/ventas', {
+                        headers: {
+                            'X-CSRF-TOKEN': $('#token').val(),
+                            'Content-Type': 'application/x-www-form-urlencoded'
+                        },
+                        method: 'POST',
+                        body: new URLSearchParams(new FormData(formulario))
+                    });
+                    if (!response.ok) {
+                        const data = await response.json().catch(() => ({mensaje: 'No fue posible generar el archivo RG90.'}));
+                        mostrarAlerta({
+                            mensaje: data.mensaje || 'No fue posible generar el archivo RG90.',
+                            url: '/reporte/rg90/ventas',
+                            tipo: 'warning',
+                            contenedor: '#contenedor-alertas-rg90',
+                            time: 9000
+                        });
+                        return;
+                    }
+                    const archivo = await response.blob();
+                    const disposicion = response.headers.get('content-disposition') || '';
+                    const nombre = decodeURIComponent(
+                            disposicion.match(/filename\*=UTF-8''([^;]+)/)?.[1]
+                            || disposicion.match(/filename="?([^";]+)"?/)?.[1]
+                            || 'rg90-ventas.zip');
+                    const url = URL.createObjectURL(archivo);
+                    const enlace = document.createElement('a');
+                    enlace.href = url;
+                    enlace.download = nombre;
+                    document.body.appendChild(enlace);
+                    enlace.click();
+                    enlace.remove();
+                    window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+                } catch (error) {
+                    mostrarAlerta({
+                        mensaje: 'Error al descargar RG90: ' + error.message,
+                        url: '/reporte/rg90/ventas',
+                        tipo: 'danger',
+                        contenedor: '#contenedor-alertas-rg90',
+                        time: 7000
+                    });
+                } finally {
+                    boton.prop('disabled', false).html(contenidoOriginal);
+                }
             });
 
             $('#detalle-zona-modal').on('shown.bs.modal', ()=> {

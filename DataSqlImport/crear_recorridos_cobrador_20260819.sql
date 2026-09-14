@@ -49,6 +49,7 @@ CREATE TABLE IF NOT EXISTS puntos_recorrido_cobrador (
     longitud DECIMAL(10,7) NOT NULL,
     precision_metros DECIMAL(10,2) NULL,
     velocidad_metros_segundo DECIMAL(10,2) NULL,
+    rumbo_grados DECIMAL(6,2) NULL,
     fecha_dispositivo DATETIME NOT NULL,
     fecha_recepcion DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     origen VARCHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci NOT NULL DEFAULT 'APP',
@@ -62,6 +63,8 @@ CREATE TABLE IF NOT EXISTS puntos_recorrido_cobrador (
         CHECK (precision_metros IS NULL OR precision_metros >= 0),
     CONSTRAINT chk_punto_recorrido_velocidad
         CHECK (velocidad_metros_segundo IS NULL OR velocidad_metros_segundo >= 0),
+    CONSTRAINT chk_punto_recorrido_rumbo
+        CHECK (rumbo_grados IS NULL OR (rumbo_grados >= 0 AND rumbo_grados < 360)),
     CONSTRAINT chk_punto_recorrido_origen CHECK (origen IN ('WEB', 'APP')),
     CONSTRAINT fk_punto_recorrido
         FOREIGN KEY (codigo_recorrido)

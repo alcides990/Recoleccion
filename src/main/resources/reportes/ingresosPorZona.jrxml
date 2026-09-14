@@ -14,6 +14,7 @@
 	<parameter name="hasta" class="java.lang.String">
 		<defaultValueExpression><![CDATA[]]></defaultValueExpression>
 	</parameter>
+	<parameter name="codigoSucursal" class="java.lang.Integer"/>
 	<queryString>
 		<![CDATA[SELECT zon.zona, zon.codigo_zona,
 
@@ -30,15 +31,18 @@ SUM(CASE WHEN comp.codigo_estado = 1 THEN comp.total_importe END) AS importe
 FROM comprobantes AS comp
 LEFT JOIN servicios AS servi 
   ON comp.cuenta_corriente= servi.cuenta_corriente
+ AND comp.codigo_sucursal = servi.codigo_sucursal
 
 LEFT JOIN manzanas AS man
   ON man.codigo_manzana=servi.codigo_manzana
   AND man.codigo_sucursal=comp.codigo_sucursal
 LEFT JOIN zonas AS zon
   ON zon.codigo_zona=man.codigo_zona
+ AND zon.codigo_sucursal=man.codigo_sucursal
  WHERE comp.fecha_pago BETWEEN  $P{desde}  AND   $P{hasta} 
+   AND comp.codigo_sucursal = $P{codigoSucursal}
   
-GROUP BY zon.codigo_zona, zon.zona]]>
+GROUP BY zon.codigo_sucursal, zon.codigo_zona, zon.zona]]>
 	</queryString>
 	<field name="zona" class="java.lang.String">
 		<property name="com.jaspersoft.studio.field.name" value="zona"/>

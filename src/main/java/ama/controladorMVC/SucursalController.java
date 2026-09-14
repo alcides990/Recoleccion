@@ -50,12 +50,15 @@ public class SucursalController {
     @GetMapping("/listar")
     public String listaSucursal(@RequestParam(required = false) Integer codigoSucursal, Model modelo) {
         modelo.addAttribute("titulo", "Sucursal");
+        boolean root = esRoot();
         Sucursal sucursal = resolverSucursal(codigoSucursal);
-        modelo.addAttribute("sucursales", List.of(sucursal));
+        List<Sucursal> sucursales = root ? servicioSucursal.listar() : List.of(sucursal);
+
+        modelo.addAttribute("sucursales", sucursales);
         modelo.addAttribute("sucursalSeleccionada", sucursal);
-        modelo.addAttribute("esRoot", esRoot());
-        if (esRoot()) {
-            modelo.addAttribute("sucursalesDisponibles", servicioSucursal.listar());
+        modelo.addAttribute("esRoot", root);
+        if (root) {
+            modelo.addAttribute("sucursalesDisponibles", sucursales);
         }
 
         return "sucursal/sucursal";
@@ -73,25 +76,32 @@ public class SucursalController {
     }
 
     @PostMapping("/guardar")
-    @PreAuthorize("hasAnyAuthority({'ROOT'})")
+    @PreAuthorize("hasAnyAuthority({'ROOT','ADMINISTRADOR'})")
     public String guardar(Sucursal sucursal, RedirectAttributes flash) {
-        if (sucursal.getCodigoSucursal() == null) {
+        if (esRoot() && sucursal.getCodigoSucursal() == null) {
             Integer codigoSucursal = servicioSucursal.getCodigoSucursal() + 1;
             sucursal.setCodigoSucursal(codigoSucursal);
+        } else if (!esRoot()) {
+            Sucursal actual = resolverSucursal(sucursal.getCodigoSucursal());
+            sucursal.setCodigoSucursal(actual.getCodigoSucursal());
+            sucursal.setNombreSucursal(actual.getNombreSucursal());
+            sucursal.setEmpresa(actual.getEmpresa());
         }
         Empresa empresa = new Empresa();
         empresa.setCodigoEmpresa(1);
-        sucursal.setEmpresa(empresa);
+        if (esRoot()) {
+            sucursal.setEmpresa(empresa);
+        }
         servicioSucursal.guardar(sucursal);
         flash.addFlashAttribute("info", "Sucursal guardada correctamente!!");
         return "redirect:/sucursal/listar";
     }
 
     @GetMapping("/editar/{codigoSucursal}")
-    @PreAuthorize("hasAnyAuthority({'ROOT'})")
+    @PreAuthorize("hasAnyAuthority({'ROOT','ADMINISTRADOR'})")
     public String editar(Sucursal sucursal, Model model) {
         model.addAttribute("titulo", "Editar Sucursal");
-        sucursal = servicioSucursal.encontrar(sucursal);
+        sucursal = resolverSucursal(sucursal.getCodigoSucursal());
         model.addAttribute("sucursal", sucursal);
         model.addAttribute("ciudades", servicioCiudad.listarCiudad());
         return "sucursal/modificarSucursal";
@@ -123,8 +133,12 @@ public class SucursalController {
     }
 
     private boolean esRoot() {
+        return tieneAutoridad("ROOT");
+    }
+
+    private boolean tieneAutoridad(String rol) {
         var autenticacion = SecurityContextHolder.getContext().getAuthentication();
         return autenticacion != null && autenticacion.getAuthorities().stream()
-                .anyMatch(autoridad -> "ROOT".equals(autoridad.getAuthority()));
+                .anyMatch(autoridad -> rol.equals(autoridad.getAuthority()));
     }
 }

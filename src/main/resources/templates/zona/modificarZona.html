@@ -43,13 +43,19 @@
                         </div>
                         <div class="col-md-6">
                             <label class="form-label" for="sucursal">Sucursal</label>
-                            <div class="zona-input-wrap">
+                            <div class="zona-input-wrap" th:if="${esRoot}">
                                 <i class="fa-solid fa-building" aria-hidden="true"></i>
                                 <select id="sucursal" th:field="*{sucursal}" class="form-select" name="sucursal">
                                     <option th:each="sucursal : ${sucursales}"
                                             th:value="${sucursal.codigoSucursal}"
                                             th:text="${sucursal.nombreSucursal} + ' ' + ${sucursal.ciudad.nombreCiudad}"></option>
                                 </select>
+                            </div>
+                            <div class="zona-input-wrap" th:if="${!esRoot}">
+                                <i class="fa-solid fa-building" aria-hidden="true"></i>
+                                <input id="sucursal" class="form-control" type="text"
+                                       th:value="${sucursalSesion.nombreSucursal} + ' ' + ${sucursalSesion.ciudad.nombreCiudad}"
+                                       readonly>
                             </div>
                         </div>
                     </div>

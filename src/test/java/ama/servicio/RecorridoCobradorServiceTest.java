@@ -28,7 +28,7 @@ class RecorridoCobradorServiceTest {
                 () -> servicio.registrarPunto(1L,
                         "9b66cf8d-af95-4a9a-9ccd-c40d08d95c72",
                         new BigDecimal("91"),
-                        new BigDecimal("-54.1"), null, null,
+                        new BigDecimal("-54.1"), null, null, null,
                         LocalDateTime.now(), 1, "APP"));
 
         assertEquals("La latitud debe estar entre -90 y 90", error.getMessage());
@@ -42,7 +42,7 @@ class RecorridoCobradorServiceTest {
                         "9b66cf8d-af95-4a9a-9ccd-c40d08d95c72",
                         new BigDecimal("-24.1"),
                         new BigDecimal("-54.1"), new BigDecimal("5"),
-                        new BigDecimal("-1"), LocalDateTime.now(), 1, "APP"));
+                        new BigDecimal("-1"), null, LocalDateTime.now(), 1, "APP"));
 
         assertEquals("La velocidad no puede ser negativa", error.getMessage());
         verifyNoInteractions(jdbcTemplate);
@@ -53,7 +53,7 @@ class RecorridoCobradorServiceTest {
         IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
                 () -> servicio.registrarPunto(1L, "punto-1",
                         new BigDecimal("-24.1"), new BigDecimal("-54.1"),
-                        null, null, LocalDateTime.now(), 1, "APP"));
+                        null, null, null, LocalDateTime.now(), 1, "APP"));
 
         assertEquals("El identificador de sincronización no es válido",
                 error.getMessage());
@@ -91,7 +91,7 @@ class RecorridoCobradorServiceTest {
                 () -> servicio.registrarPuntoDispositivo(id, 1L,
                         "9b66cf8d-af95-4a9a-9ccd-c40d08d95c72",
                         new BigDecimal("-24.1"), new BigDecimal("-54.1"),
-                        null, null, LocalDateTime.now(), 1));
+                        null, null, null, LocalDateTime.now(), 1));
 
         assertEquals("El dispositivo está desactivado por ROOT", error.getMessage());
     }

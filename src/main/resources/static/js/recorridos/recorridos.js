@@ -427,7 +427,7 @@ $(function () {
         paginaPuntosActual = 0;
         $('#detalleRecorridoTitulo').text('Recorrido #' + codigo + ' · ' + $(this).data('cobrador'));
         $('#detalleRecorridoAlerta').addClass('d-none').text('');
-        $('#puntosRecorridoCuerpo').html('<tr><td colspan="7" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span> Cargando…</td></tr>');
+        $('#puntosRecorridoCuerpo').html('<tr><td colspan="8" class="text-center py-4"><span class="spinner-border spinner-border-sm"></span> Cargando…</td></tr>');
         $('#permanenciasRecorridoCuerpo').html('<tr><td colspan="6" class="text-center py-3">Calculando permanencias…</td></tr>');
         ultimosPuntosMapa = [];
         ultimasPermanenciasMapa = [];
@@ -494,7 +494,7 @@ $(function () {
 
     async function cargarPaginaPuntos() {
         if (recorridoDetalleActual === null) return;
-        $('#puntosRecorridoCuerpo').html('<tr><td colspan="7" class="text-center py-4">Cargando página…</td></tr>');
+        $('#puntosRecorridoCuerpo').html('<tr><td colspan="8" class="text-center py-4">Cargando página…</td></tr>');
         try {
             const respuesta = await api('/recorridos/' + encodeURIComponent(recorridoDetalleActual)
                     + '/puntos-pagina?pagina=' + paginaPuntosActual + '&tamano=100');
@@ -503,7 +503,8 @@ $(function () {
                     + '<td>' + escapar(fechaHora(punto.fechaDispositivo)) + '</td>'
                     + '<td>' + escapar(punto.latitud) + '</td><td>' + escapar(punto.longitud) + '</td>'
                     + '<td>' + escapar(punto.precisionMetros === null ? '—' : '± ' + punto.precisionMetros + ' m') + '</td>'
-                    + '<td>' + escapar(punto.velocidadMetrosSegundo === null ? '—' : punto.velocidadMetrosSegundo + ' m/s') + '</td><td><code>' + escapar(punto.idDispositivo || '—') + '</code></td>'
+                    + '<td>' + escapar(punto.velocidadMetrosSegundo === null ? '—' : punto.velocidadMetrosSegundo + ' m/s') + '</td>'
+                    + '<td>' + escapar(punto.rumboGrados === null ? '—' : punto.rumboGrados + '°') + '</td><td><code>' + escapar(punto.idDispositivo || '—') + '</code></td>'
                     + '<td class="text-nowrap"><button type="button" class="btn btn-outline-primary btn-sm centrar-punto-recorrido" '
                     + 'data-latitud="' + escapar(punto.latitud) + '" data-longitud="' + escapar(punto.longitud)
                     + '" data-fecha="' + escapar(punto.fechaDispositivo) + '" title="Ver en el mapa del recorrido">'
@@ -511,7 +512,7 @@ $(function () {
                     + 'target="_blank" rel="noopener" href="https://www.google.com/maps?q='
                     + encodeURIComponent(punto.latitud + ',' + punto.longitud)
                     + '" title="Abrir en Google Maps"><i class="fa-solid fa-map-location-dot"></i></a></td></tr>').join('')
-                    : '<tr><td colspan="7" class="text-center text-muted py-4">Todavía no se recibieron puntos GPS</td></tr>');
+                    : '<tr><td colspan="8" class="text-center text-muted py-4">Todavía no se recibieron puntos GPS</td></tr>');
             const total = Number(respuesta.totalPaginas || 0);
             $('#puntosPaginaEstado').text('Página ' + (total ? paginaPuntosActual + 1 : 0) + ' de ' + total
                     + ' · ' + Number(respuesta.totalElementos || 0) + ' posiciones');
