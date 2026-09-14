@@ -35,8 +35,8 @@ public interface ComprobanteJpaRepositoryV2 extends JpaRepository<Comprobante, C
     @EntityGraph(attributePaths = {"puntoExpedicion", "tipoComprobante", "servicio", "usuario", "estado", "cobrador", "categoria", "condicionVenta", "serie", "detallePago", "detallePago.metodoPago"})
     Optional<Comprobante> findById(ComprobantePK comprobantePK);
 
-    Optional<Comprobante> findFirstByServicio_CuentaCorrienteAndEstado_CodigoEstadoOrderByFechaEmisionDesc(
-            String cuentaCorriente, Integer codigoEstado);
+    Optional<Comprobante> findFirstByServicio_CuentaCorrienteAndComprobantePK_PuntoExpedicionPK_CodigoSucursalAndEstado_CodigoEstadoOrderByFechaEmisionDesc(
+            String cuentaCorriente, Integer codigoSucursal, Integer codigoEstado);
 
     @Override
     @EntityGraph(attributePaths = {"puntoExpedicion", "tipoComprobante", "servicio", "usuario", "estado"})

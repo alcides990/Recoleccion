@@ -36,6 +36,7 @@ build/
 /.codex-remote-attachments/
 /.m2/
 /.m2-repository/
+/.codex-m2/
 /output/
 /tmp/
 /classpath.txt

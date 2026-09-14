@@ -166,7 +166,9 @@ public class ServicioController {
     public @ResponseBody
     Page<Servicio> listarServicios(@RequestBody Paginador paginador) {
         Pageable pageable = PageRequest.of(paginador.getNumeroPagina(), paginador.getCatidadRegistro());
-        Page<Servicio> servicios = servicioServicio.buscar(pageable, paginador.getFiltro());
+        String filtro = paginador.getFiltro() == null ? "" : paginador.getFiltro().trim();
+        Page<Servicio> servicios = servicioServicio.buscarPorSucursal(
+                pageable, getSucursalSession().getCodigoSucursal(), filtro);
         return servicios;
     }
 
@@ -224,7 +226,7 @@ public class ServicioController {
             @RequestParam String cuentaCorriente,
             Model modelo) {
         modelo.addAttribute("titulo", "EstadoCuenta");
-        Servicio servicio = servicioServicio.encontrar(cuentaCorriente);
+        Servicio servicio = servicioServicio.encontrar(cuentaCorriente, getSucursalSession().getCodigoSucursal());
         modelo.addAttribute("servicio", servicio);
 
         modelo.addAttribute("usuario", servicio.getUsuario());
@@ -261,7 +263,7 @@ public class ServicioController {
 
     @GetMapping("/estadoCuenta/resumen")
     public ResponseEntity<?> getResumenEstadoCuenta(@RequestParam String cuentaCorriente) {
-        Servicio servicio = servicioServicio.encontrar(cuentaCorriente);
+        Servicio servicio = servicioServicio.encontrar(cuentaCorriente, getSucursalSession().getCodigoSucursal());
         if (servicio == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Cuenta no encontrada");
         }
@@ -269,7 +271,7 @@ public class ServicioController {
         EstadoCuenta estadoCuenta = getEstadoCuenta(servicio);
         int cantidadPeriodos = estadoCuenta.getCantidadDeuda();
         LocalDate ultimoPago = comprobanteService
-                .getUltimoComprobanteCuentaActivo(cuentaCorriente)
+                .getUltimoComprobanteCuentaActivo(cuentaCorriente, getSucursalSession().getCodigoSucursal())
                 .map(Comprobante::getFechaPago)
                 .orElse(null);
         Map<String, Object> resumen = new LinkedHashMap<>();
@@ -299,7 +301,10 @@ public class ServicioController {
         // TimeZone.setDefault(TimeZone.getTimeZone("America/Asuncion"));
         String mensaje = "Registro guardado correctamente ";
         // Verificar si la cuenta corriente ya se encuentra registrada
-        Servicio servicioEncontrada = servicioServicio.encontrar(servicio.getCuentaCorriente());
+        Integer codigoSucursalServicio = servicio.getSucursal() == null ? null : servicio.getSucursal().getCodigoSucursal();
+        Servicio servicioEncontrada = codigoSucursalServicio == null
+                ? null
+                : servicioServicio.encontrar(servicio.getCuentaCorriente(), codigoSucursalServicio);
         Map<String, Object> datosAntes = auditoriaEntidad.cuenta(servicioEncontrada);
         if (servicioEncontrada != null && !accion.equals("editar")) {
             String nombreUsuario = servicioEncontrada.getUsuario().getNombre() + " " + servicioEncontrada.getUsuario().getApellido();
@@ -308,6 +313,10 @@ public class ServicioController {
         }
         if (accion.equals("editar")) {
             mensaje = "Registro modificado correctamente";
+            if (servicioEncontrada == null) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Registro no encontrado");
+            }
+            servicio.setCodigoServicio(servicioEncontrada.getCodigoServicio());
             if (servicio.getOcupado() == null) {
                 servicio.setOcupado(servicioEncontrada.getOcupado());
             }
@@ -372,8 +381,9 @@ public class ServicioController {
                 JOIN usuarios_sistema us
                   ON us.codigo_usuario_sistema = hs.codigo_usuario_sistema
                 WHERE hs.cuenta_corriente = ?
+                  AND hs.codigo_sucursal = ?
                 ORDER BY hs.fecha_desde DESC, hs.codigo_suspension DESC
-                """, cuentaCorriente);
+                """, cuentaCorriente, getSucursalSession().getCodigoSucursal());
     }
 
     @PostMapping("/historial/suspensiones")
@@ -387,8 +397,8 @@ public class ServicioController {
         }
         Integer activas = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM historial_suspensiones_servicio
-                WHERE cuenta_corriente = ? AND fecha_hasta IS NULL
-                """, Integer.class, solicitud.cuentaCorriente());
+                WHERE cuenta_corriente = ? AND codigo_sucursal = ? AND fecha_hasta IS NULL
+                """, Integer.class, solicitud.cuentaCorriente(), getSucursalSession().getCodigoSucursal());
         if (activas != null && activas > 0) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("La cuenta ya posee una suspensión activa");
         }
@@ -397,14 +407,14 @@ public class ServicioController {
                 solicitud.cuentaCorriente(), getUserSession().getSucursal().getCodigoSucursal());
         jdbcTemplate.update("""
                 INSERT INTO historial_suspensiones_servicio
-                    (cuenta_corriente, fecha_desde, cantidad_periodos_pendientes,
+                    (cuenta_corriente, codigo_sucursal, fecha_desde, cantidad_periodos_pendientes,
                      motivo, codigo_usuario_sistema)
-                VALUES (?, ?, ?, ?, ?)
-                """, solicitud.cuentaCorriente(), solicitud.fechaDesde(),
+                VALUES (?, ?, ?, ?, ?, ?)
+                """, solicitud.cuentaCorriente(), getSucursalSession().getCodigoSucursal(), solicitud.fechaDesde(),
                 periodosPendientes == null ? 0 : periodosPendientes, solicitud.motivo().trim(),
                 getUserSession().getCodigoUsuarioSistema());
-        jdbcTemplate.update("UPDATE servicios SET ocupado = 'DESOCUPADO' WHERE cuenta_corriente = ?",
-                servicio.getCuentaCorriente());
+        jdbcTemplate.update("UPDATE servicios SET ocupado = 'DESOCUPADO' WHERE cuenta_corriente = ? AND codigo_sucursal = ?",
+                servicio.getCuentaCorriente(), getSucursalSession().getCodigoSucursal());
         return ResponseEntity.ok("Suspensión registrada correctamente");
     }
 
@@ -420,14 +430,15 @@ public class ServicioController {
         int actualizadas = jdbcTemplate.update("""
                 UPDATE historial_suspensiones_servicio
                 SET fecha_hasta = ?
-                WHERE cuenta_corriente = ? AND fecha_hasta IS NULL
+                WHERE cuenta_corriente = ? AND codigo_sucursal = ? AND fecha_hasta IS NULL
                   AND fecha_desde <= ?
-                """, solicitud.fechaHasta(), solicitud.cuentaCorriente(), solicitud.fechaHasta());
+                """, solicitud.fechaHasta(), solicitud.cuentaCorriente(),
+                getSucursalSession().getCodigoSucursal(), solicitud.fechaHasta());
         if (actualizadas == 0) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("No existe una suspensión activa para finalizar");
         }
-        jdbcTemplate.update("UPDATE servicios SET ocupado = 'OCUPADO' WHERE cuenta_corriente = ?",
-                solicitud.cuentaCorriente());
+        jdbcTemplate.update("UPDATE servicios SET ocupado = 'OCUPADO' WHERE cuenta_corriente = ? AND codigo_sucursal = ?",
+                solicitud.cuentaCorriente(), getSucursalSession().getCodigoSucursal());
         return ResponseEntity.ok("Suspensión finalizada; la cuenta quedó marcada como ocupada");
     }
 
@@ -445,8 +456,9 @@ public class ServicioController {
                 JOIN usuarios_sistema us
                   ON us.codigo_usuario_sistema = he.codigo_usuario_sistema
                 WHERE he.cuenta_corriente = ?
+                  AND he.codigo_sucursal = ?
                 ORDER BY he.fecha_registro DESC, he.codigo_exoneracion DESC
-                """, cuentaCorriente);
+                """, cuentaCorriente, getSucursalSession().getCodigoSucursal());
     }
 
     @PostMapping("/historial/exoneraciones")
@@ -473,10 +485,11 @@ public class ServicioController {
         }
         jdbcTemplate.update("""
                 INSERT INTO historial_exoneraciones_servicio
-                    (cuenta_corriente, fecha_desde_anterior, fecha_desde_nueva,
+                    (cuenta_corriente, codigo_sucursal, fecha_desde_anterior, fecha_desde_nueva,
                      cantidad_periodos, motivo, codigo_usuario_sistema)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """, solicitud.cuentaCorriente(), anterior, solicitud.fechaDesdeNueva(),
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """, solicitud.cuentaCorriente(), getSucursalSession().getCodigoSucursal(),
+                anterior, solicitud.fechaDesdeNueva(),
                 cantidadPeriodos, solicitud.motivo().trim(), getUserSession().getCodigoUsuarioSistema());
         return ResponseEntity.ok("Exoneración registrada correctamente");
     }
@@ -501,14 +514,17 @@ public class ServicioController {
         String orden = ordenes[Math.max(0, Math.min(columna, ordenes.length - 1))];
         String sentido = "asc".equalsIgnoreCase(direccion) ? "ASC" : "DESC";
         Long total = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM comprobantes WHERE cuenta_corriente = ?", Long.class, cuentaCorriente);
+                "SELECT COUNT(*) FROM comprobantes WHERE cuenta_corriente = ? AND codigo_sucursal = ?",
+                Long.class, cuentaCorriente, getSucursalSession().getCodigoSucursal());
         Long filtrado = jdbcTemplate.queryForObject("""
                 SELECT COUNT(*) FROM comprobantes c
                 JOIN estados e ON e.codigo_estado = c.codigo_estado
                 WHERE c.cuenta_corriente = ?
+                  AND c.codigo_sucursal = ?
                   AND (? = '' OR CAST(c.numero_comprobante AS CHAR) LIKE ?
                        OR COALESCE(c.periodo_pago, '') LIKE ? OR e.estado LIKE ?)
-                """, Long.class, cuentaCorriente, filtro, like, like, like);
+                """, Long.class, cuentaCorriente, getSucursalSession().getCodigoSucursal(),
+                filtro, like, like, like);
         String sqlPagos = """
                 SELECT c.numero_comprobante AS numeroComprobante,
                        c.fecha_pago AS fechaPago, c.periodo_pago AS periodoPago,
@@ -517,13 +533,15 @@ public class ServicioController {
                 FROM comprobantes c
                 JOIN estados e ON e.codigo_estado = c.codigo_estado
                 WHERE c.cuenta_corriente = ?
+                  AND c.codigo_sucursal = ?
                   AND (? = '' OR CAST(c.numero_comprobante AS CHAR) LIKE ?
                        OR COALESCE(c.periodo_pago, '') LIKE ? OR e.estado LIKE ?)
                 ORDER BY %s %s
                 LIMIT ? OFFSET ?
                 """.formatted(orden, sentido);
         List<Map<String, Object>> filas = jdbcTemplate.queryForList(sqlPagos,
-                cuentaCorriente, filtro, like, like, like, limite, inicio);
+                cuentaCorriente, getSucursalSession().getCodigoSucursal(),
+                filtro, like, like, like, limite, inicio);
         return new DataTableResponseV2<>(draw, total == null ? 0 : total,
                 filtrado == null ? 0 : filtrado, filas);
     }
@@ -534,7 +552,7 @@ public class ServicioController {
     public UbicacionServicioService.DetalleUbicacion consultarUbicacion(
             @RequestParam String cuentaCorriente) {
         validarCuentaSucursal(cuentaCorriente);
-        return ubicacionServicioService.consultar(cuentaCorriente);
+        return ubicacionServicioService.consultar(cuentaCorriente, getSucursalSession().getCodigoSucursal());
     }
 
     @PostMapping("/ubicacion")
@@ -551,7 +569,8 @@ public class ServicioController {
                     solicitud.cuentaCorriente().trim(),
                     solicitud.latitud(), solicitud.longitud(),
                     solicitud.precisionMetros(), solicitud.metodo(),
-                    getUserSession().getCodigoUsuarioSistema()));
+                    getUserSession().getCodigoUsuarioSistema(),
+                    getSucursalSession().getCodigoSucursal()));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(e.getMessage());
         }
@@ -571,9 +590,8 @@ public class ServicioController {
     }
 
     private Servicio validarCuentaSucursal(String cuentaCorriente) {
-        Servicio servicio = servicioServicio.encontrar(cuentaCorriente);
-        if (servicio == null || !servicio.getSucursal().getCodigoSucursal()
-                .equals(getSucursalSession().getCodigoSucursal())) {
+        Servicio servicio = servicioServicio.encontrar(cuentaCorriente, getSucursalSession().getCodigoSucursal());
+        if (servicio == null) {
             throw new org.springframework.web.server.ResponseStatusException(
                     HttpStatus.NOT_FOUND, "Cuenta no encontrada");
         }
@@ -590,7 +608,8 @@ public class ServicioController {
     @PostMapping("/editar")
     @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
     public ResponseEntity<?> editar(@RequestBody Servicio servicio) {
-        var servicioEncontrado = servicioServicio.encontrar(servicio.getCuentaCorriente());
+        var servicioEncontrado = servicioServicio.encontrar(servicio.getCuentaCorriente(),
+                getSucursalSession().getCodigoSucursal());
         if (servicioEncontrado == null) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body("Registro no encontrado");
         }
@@ -601,7 +620,7 @@ public class ServicioController {
     @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
     public ResponseEntity<?> eliminar(@RequestParam("id") String cuentaCorriente) {
         try {
-            var respuesta = servicioServicio.encontrar(cuentaCorriente);
+            var respuesta = servicioServicio.encontrar(cuentaCorriente, getSucursalSession().getCodigoSucursal());
             if (respuesta == null) {
                 return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Cuenta no encontrada.");
             }

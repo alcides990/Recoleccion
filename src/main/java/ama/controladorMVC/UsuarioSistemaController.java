@@ -4,8 +4,10 @@ import ama.dao.DetalleUsuarioSistemaDao;
 import ama.modulos.comprobantesv2.DataTableResponseV2;
 import ama.dominio.Estado;
 import ama.dominio.Rol;
+import ama.dominio.Sucursal;
 import ama.dominio.UsuarioSistema;
 import ama.servicio.RolService;
+import ama.servicio.SucursalService;
 import ama.servicio.UsuarioSistemaService;
 import ama.servicio.AuditoriaEntidadService;
 import ama.utilerias.PageRender;
@@ -62,6 +64,9 @@ public class UsuarioSistemaController {
 
     @Autowired
     private AuditoriaEntidadService auditoriaEntidad;
+
+    @Autowired
+    private SucursalService sucursalService;
 
     @InitBinder
     public void initBinder(WebDataBinder binder) {
@@ -122,7 +127,9 @@ public class UsuarioSistemaController {
     public String agregar(Model modelo) {
         modelo.addAttribute("titulo", "Usuario");
         UsuarioSistema usuarioSistema = new UsuarioSistema();
+        usuarioSistema.setSucursal(getUserSession().getSucursal());
         modelo.addAttribute("usuarioSistema", usuarioSistema);
+        cargarSucursalesParaFormulario(modelo);
 
         return "usuarioSistema/modificarUsuarioSistema";
     }
@@ -137,8 +144,8 @@ public class UsuarioSistemaController {
         Map<String, Object> datosAntes = alta ? null
                 : auditoriaEntidad.usuarioSistema(usuarioSistema.getCodigoUsuarioSistema());
         usuarioSistema.setEstado(new Estado(1));
-        usuarioSistema.setSucursal(userSession.getSucursal());
         if (usuarioSistema.getCodigoUsuarioSistema() == null) {
+            usuarioSistema.setSucursal(resolverSucursalAlta(usuarioSistema, userSession));
             Integer codigoUsuario = usuarioSistemaService.getCodigoUsuarioSistema() + 1;
             usuarioSistema.setCodigoUsuarioSistema(codigoUsuario);
             mensaje = "Usuario agregado correctamente";
@@ -149,6 +156,7 @@ public class UsuarioSistemaController {
                     .findById(usuarioSistema.getCodigoUsuarioSistema())
                     .orElseThrow(() -> new RuntimeException("Usuario no encontrado !!"));
             usuarioSistema.setClave(usuarioActual.getClave());
+            usuarioSistema.setSucursal(usuarioActual.getSucursal());
         }
         usuarioSistemaService.saveAndFlush(usuarioSistema);
         auditoriaEntidad.registrar("USUARIO_SISTEMA", alta ? "ALTA" : "MODIFICACION",
@@ -176,6 +184,7 @@ public class UsuarioSistemaController {
         UsuarioSistema usuarioSistema = usuarioSistemaService.findById(usuarioSistemaRequest.getCodigoUsuarioSistema())
                 .orElseThrow(() -> new RuntimeException("Usuario no encontrado !!"));
         model.addAttribute("usuarioSistema", usuarioSistema);
+        cargarSucursalesParaFormulario(model);
 
         return "usuarioSistema/modificarUsuarioSistema";
     }
@@ -260,5 +269,39 @@ public class UsuarioSistemaController {
                     .body("Error al eliminar usuario "+ e.getMessage());
         }
 
+    }
+
+    private void cargarSucursalesParaFormulario(Model modelo) {
+        boolean root = esRoot();
+        modelo.addAttribute("esRoot", root);
+        if (root) {
+            modelo.addAttribute("sucursales", sucursalService.listar());
+        }
+    }
+
+    private Sucursal resolverSucursalAlta(UsuarioSistema usuarioSistema, UsuarioSistema userSession) {
+        if (!esRoot()) {
+            return userSession.getSucursal();
+        }
+        Integer codigoSucursal = usuarioSistema.getSucursal() == null
+                ? null
+                : usuarioSistema.getSucursal().getCodigoSucursal();
+        if (codigoSucursal == null) {
+            return userSession.getSucursal();
+        }
+        Sucursal sucursal = sucursalService.encontrar(new Sucursal(codigoSucursal));
+        if (sucursal == null) {
+            throw new RuntimeException("Sucursal no encontrada !!");
+        }
+        return sucursal;
+    }
+
+    private UsuarioSistema getUserSession() {
+        return (UsuarioSistema) httpSession.getAttribute("usuarioSistema");
+    }
+
+    private boolean esRoot() {
+        return SecurityContextHolder.getContext().getAuthentication().getAuthorities().stream()
+                .anyMatch(autoridad -> "ROOT".equals(autoridad.getAuthority()));
     }
 }

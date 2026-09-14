@@ -173,7 +173,9 @@ public class ComprobanteController {
     public @ResponseBody
     Page<Servicio> listarServicios(@RequestBody Paginador paginador) {
         Pageable pageable = PageRequest.of(paginador.getNumeroPagina(), paginador.getCatidadRegistro());
-        var servicios = servicioService.buscar(pageable, paginador.getFiltro());
+        String filtro = paginador.getFiltro() == null ? "" : paginador.getFiltro().trim();
+        var servicios = servicioService.buscarPorSucursal(
+                pageable, getSucursalSession().getCodigoSucursal(), filtro);
 
         return servicios;
     }
@@ -221,7 +223,8 @@ public class ComprobanteController {
             });
             return ResponseEntity.status(HttpStatus.CONFLICT).body(" " + mensajeError);
         }
-        Servicio servicioRecuperada = servicioService.encontrar(servicio.getCuentaCorriente());
+        Servicio servicioRecuperada = servicioService.encontrar(
+                servicio.getCuentaCorriente(), getSucursalSession().getCodigoSucursal());
 
         if (servicioRecuperada == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body("Registro no encontrado!!");
@@ -244,7 +247,8 @@ public class ComprobanteController {
             return ResponseEntity.badRequest().body("Seleccione una cuenta corriente.");
         }
         Servicio servicioFacturado = servicioService.encontrar(
-                comprobanteRequest.getCuentaCorriente().trim());
+                comprobanteRequest.getCuentaCorriente().trim(),
+                getSucursalSession().getCodigoSucursal());
         if (servicioFacturado == null || servicioFacturado.getSucursal() == null
                 || !getSucursalSession().getCodigoSucursal().equals(
                         servicioFacturado.getSucursal().getCodigoSucursal())) {
@@ -329,6 +333,12 @@ public class ComprobanteController {
                 || comprobanteRequest.getNumeroComprobante() < 1
                 || comprobanteRequest.getNumeroComprobante() > 9_999_999)) {
             return ResponseEntity.badRequest().body("Ingrese un número válido para el comprobante manual.");
+        }
+        if (!autoimpresor && !numeroDentroDelRangoDetalle(
+                comprobanteRequest.getNumeroComprobante(), detalleTimbrado)) {
+            return ResponseEntity.badRequest().body("El número del comprobante está fuera del rango autorizado "
+                    + "para el detalle de timbrado (" + detalleTimbrado.getNumeroDesde()
+                    + " a " + detalleTimbrado.getNumeroHasta() + ").");
         }
         // En autoimpresor este valor es solamente provisional para validar el objeto.
         // El número fiscal se reserva al final, después de superar todas las validaciones.
@@ -426,13 +436,14 @@ public class ComprobanteController {
                 .fechaPago(comprobanteRequest.getFechaPago())
                 .periodoPago(datosPagopago.getPeriodoPago())
                 .pagoHasta(datosPagopago.getPagoHasta())
+                .cuentaCorriente(servicioFacturado.getCuentaCorriente())
                 .establecimientoFiscal(establecimientoFiscal)
                 .puntoExpedicionFiscal(puntoExpedicionFiscal)
                 .numeroTimbradoFiscal(String.valueOf(timbradoVigente.getNumeroTimbrado()))
                 .inicioVigenciaFiscal(inicioVigencia)
                 .finVigenciaFiscal(finVigencia)
                 .serieFiscal(serieFiscal)
-                .servicio(new Servicio(comprobanteRequest.getCuentaCorriente()))
+                .servicio(servicioFacturado)
                 .usuario(new Usuario(comprobanteRequest.getCodigoUsuario()))
                 .estado(
                         comprobanteAnulado ? new Estado(3) : new Estado(1)
@@ -529,7 +540,8 @@ public class ComprobanteController {
                     .body("Comprobante ya se encuentra anulada");
         }
         Optional<Comprobante> ultimoComprobanteCuentaActivo = comprobanteService
-                .getUltimoComprobanteCuentaActivo(comprobante.getServicio().getCuentaCorriente());
+                .getUltimoComprobanteCuentaActivo(comprobante.getServicio().getCuentaCorriente(),
+                        comprobante.getComprobantePK().getPuntoExpedicionPK().getCodigoSucursal());
 
         if (!(comprobante.getComprobantePK().getNumeroComprobante() == ultimoComprobanteCuentaActivo.get()
                 .getComprobantePK().getNumeroComprobante())) {
@@ -607,6 +619,12 @@ public class ComprobanteController {
         return detalleTimbradoDao.findById(detalleId).map(DetalleTimbrado::esAutoimpresor).orElse(false);
     }
 
+    private boolean numeroDentroDelRangoDetalle(Integer numeroComprobante, DetalleTimbrado detalleTimbrado) {
+        int desde = detalleTimbrado.getNumeroDesde() == null ? 1 : detalleTimbrado.getNumeroDesde();
+        int hasta = detalleTimbrado.getNumeroHasta() == null ? 9_999_999 : detalleTimbrado.getNumeroHasta();
+        return numeroComprobante >= desde && numeroComprobante <= hasta;
+    }
+
     private String valorFiscal(String valorConfigurado, Integer codigoInterno) {
         if (valorConfigurado != null && !valorConfigurado.isBlank()) {
             return valorConfigurado.trim();
@@ -624,7 +642,7 @@ public class ComprobanteController {
 
     private EstadoCuenta getEstadoCuenta(String cuentaCorriente) {
 
-        Servicio servicio = servicioService.encontrar(cuentaCorriente);
+        Servicio servicio = servicioService.encontrar(cuentaCorriente, getSucursalSession().getCodigoSucursal());
         List<Object[]> datos = comprobanteService.getEstadoCuentaMovil(
                 cuentaCorriente, getSucursalSession().getCodigoSucursal());
         LocalDate pagoHasta = null;

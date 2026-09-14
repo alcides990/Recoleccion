@@ -49,13 +49,14 @@ class ServicioObservacionControllerTest {
         Servicio modificacion = new Servicio("31-0062-02");
         Sucursal sucursal = new Sucursal();
         sucursal.setCodigoSucursal(1);
+        existente.setSucursal(sucursal);
         modificacion.setSucursal(sucursal);
         modificacion.setObservacion(null);
         Usuario usuario = new Usuario(10);
         usuario.setSucursal(sucursal);
         modificacion.setUsuario(usuario);
 
-        when(servicioService.encontrar("31-0062-02")).thenReturn(existente);
+        when(servicioService.encontrar("31-0062-02", 1)).thenReturn(existente);
         when(usuarioService.encontrar(any())).thenReturn(usuario);
         when(manzanaService.encontrar(any())).thenReturn(mock(Manzana.class));
         when(auditoriaService.cuenta(any())).thenReturn(Map.of());
@@ -71,7 +72,7 @@ class ServicioObservacionControllerTest {
     void rechazaServicioNuevoSinUsuarioSeleccionadoConMensajeEspecifico() {
         Servicio nuevo = new Servicio("31-0062-02");
         nuevo.setSucursal(new Sucursal(1));
-        when(servicioService.encontrar("31-0062-02")).thenReturn(null);
+        when(servicioService.encontrar("31-0062-02", 1)).thenReturn(null);
         when(auditoriaService.cuenta(null)).thenReturn(Map.of());
 
         var respuesta = controller.guardar(nuevo, "agregar");

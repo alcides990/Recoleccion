@@ -17,7 +17,7 @@ public class UbicacionServicioService {
     private final JdbcTemplate jdbcTemplate;
 
     @Transactional(readOnly = true)
-    public DetalleUbicacion consultar(String cuentaCorriente) {
+    public DetalleUbicacion consultar(String cuentaCorriente, Integer codigoSucursal) {
         List<UbicacionActual> ubicaciones = jdbcTemplate.query("""
                 SELECT u.latitud, u.longitud, u.precision_metros,
                        u.metodo, u.origen, us.usuario,
@@ -26,6 +26,7 @@ public class UbicacionServicioService {
                 JOIN usuarios_sistema us
                   ON us.codigo_usuario_sistema = u.codigo_usuario_sistema
                 WHERE u.cuenta_corriente = ?
+                  AND u.codigo_sucursal = ?
                 """, (rs, fila) -> new UbicacionActual(
                     rs.getBigDecimal("latitud"),
                     rs.getBigDecimal("longitud"),
@@ -35,7 +36,7 @@ public class UbicacionServicioService {
                     rs.getString("usuario"),
                     aLocalDateTime(rs.getTimestamp("fecha_registro")),
                     aLocalDateTime(rs.getTimestamp("fecha_actualizacion"))),
-                cuentaCorriente);
+                cuentaCorriente, codigoSucursal);
 
         List<CambioUbicacion> historial = jdbcTemplate.query("""
                 SELECT h.codigo_historial, h.latitud_anterior, h.longitud_anterior,
@@ -46,6 +47,7 @@ public class UbicacionServicioService {
                 JOIN usuarios_sistema us
                   ON us.codigo_usuario_sistema = h.codigo_usuario_sistema
                 WHERE h.cuenta_corriente = ?
+                  AND h.codigo_sucursal = ?
                 ORDER BY h.fecha_modificacion DESC, h.codigo_historial DESC
                 """, (rs, fila) -> new CambioUbicacion(
                     rs.getLong("codigo_historial"),
@@ -59,7 +61,7 @@ public class UbicacionServicioService {
                     rs.getString("origen"),
                     rs.getString("usuario"),
                     aLocalDateTime(rs.getTimestamp("fecha_modificacion"))),
-                cuentaCorriente);
+                cuentaCorriente, codigoSucursal);
 
         return new DetalleUbicacion(
                 ubicaciones.isEmpty() ? null : ubicaciones.get(0), historial);
@@ -68,15 +70,15 @@ public class UbicacionServicioService {
     @Transactional
     public DetalleUbicacion guardar(String cuentaCorriente, BigDecimal latitud,
             BigDecimal longitud, BigDecimal precisionMetros, String metodo,
-            Integer codigoUsuarioSistema) {
+            Integer codigoUsuarioSistema, Integer codigoSucursal) {
         return guardar(cuentaCorriente, latitud, longitud, precisionMetros,
-                metodo, codigoUsuarioSistema, "WEB");
+                metodo, codigoUsuarioSistema, codigoSucursal, "WEB");
     }
 
     @Transactional
     public DetalleUbicacion guardar(String cuentaCorriente, BigDecimal latitud,
             BigDecimal longitud, BigDecimal precisionMetros, String metodo,
-            Integer codigoUsuarioSistema, String origen) {
+            Integer codigoUsuarioSistema, Integer codigoSucursal, String origen) {
         String metodoNormalizado = validar(latitud, longitud, precisionMetros, metodo);
         String origenNormalizado = normalizarOrigen(origen);
 
@@ -85,28 +87,30 @@ public class UbicacionServicioService {
                 SELECT cuenta_corriente
                 FROM servicios
                 WHERE cuenta_corriente = ?
+                  AND codigo_sucursal = ?
                 FOR UPDATE
-                """, String.class, cuentaCorriente);
+                """, String.class, cuentaCorriente, codigoSucursal);
 
         List<CoordenadasAnteriores> anteriores = jdbcTemplate.query("""
                 SELECT latitud, longitud, precision_metros
                 FROM ubicaciones_servicio
                 WHERE cuenta_corriente = ?
+                  AND codigo_sucursal = ?
                 """, (rs, fila) -> new CoordenadasAnteriores(
                     rs.getBigDecimal("latitud"),
                     rs.getBigDecimal("longitud"),
                     rs.getBigDecimal("precision_metros")),
-                cuentaCorriente);
+                cuentaCorriente, codigoSucursal);
         CoordenadasAnteriores anterior = anteriores.isEmpty() ? null : anteriores.get(0);
 
         jdbcTemplate.update("""
                 INSERT INTO historial_ubicaciones_servicio
-                    (cuenta_corriente, latitud_anterior, longitud_anterior,
+                    (cuenta_corriente, codigo_sucursal, latitud_anterior, longitud_anterior,
                      latitud_nueva, longitud_nueva,
                      precision_anterior_metros, precision_nueva_metros,
                      metodo, origen, codigo_usuario_sistema)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, cuentaCorriente,
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """, cuentaCorriente, codigoSucursal,
                 anterior == null ? null : anterior.latitud(),
                 anterior == null ? null : anterior.longitud(),
                 latitud, longitud,
@@ -116,9 +120,9 @@ public class UbicacionServicioService {
 
         jdbcTemplate.update("""
                 INSERT INTO ubicaciones_servicio
-                    (cuenta_corriente, latitud, longitud, precision_metros,
+                    (cuenta_corriente, codigo_sucursal, latitud, longitud, precision_metros,
                      metodo, origen, codigo_usuario_sistema)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE
                     latitud = VALUES(latitud),
                     longitud = VALUES(longitud),
@@ -127,10 +131,10 @@ public class UbicacionServicioService {
                     origen = VALUES(origen),
                     codigo_usuario_sistema = VALUES(codigo_usuario_sistema),
                     fecha_actualizacion = CURRENT_TIMESTAMP
-                """, cuentaCorriente, latitud, longitud, precisionMetros,
+                """, cuentaCorriente, codigoSucursal, latitud, longitud, precisionMetros,
                 metodoNormalizado, origenNormalizado, codigoUsuarioSistema);
 
-        return consultar(cuentaCorriente);
+        return consultar(cuentaCorriente, codigoSucursal);
     }
 
     private String normalizarOrigen(String origen) {

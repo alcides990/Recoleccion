@@ -31,6 +31,7 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
                    , fn_mes_deuda(s.cuenta_corriente, :sucursal) AS cantidad_deuda
               FROM servicios s
              WHERE s.cuenta_corriente IN (:cuentas)
+               AND s.codigo_sucursal = :sucursal
             """, nativeQuery = true)
     List<Object[]> resumirEstadosMovil(@Param("cuentas") Collection<String> cuentas,
             @Param("sucursal") Integer sucursal);
@@ -74,6 +75,11 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
             SELECT s FROM Servicio s
             JOIN FETCH s.usuario u
             JOIN FETCH s.categoria cat
+            JOIN FETCH s.manzana m
+            JOIN FETCH m.zona z
+            JOIN FETCH z.cobrador cob
+            JOIN FETCH m.sucursal suc
+            JOIN FETCH suc.ciudad
             JOIN FETCH s.estado est
             WHERE s.sucursal.codigoSucursal = :codigoSucursal
             """, countQuery = """
@@ -87,6 +93,11 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
             SELECT s FROM Servicio s
             JOIN FETCH s.usuario u
             JOIN FETCH s.categoria cat
+            JOIN FETCH s.manzana m
+            JOIN FETCH m.zona z
+            JOIN FETCH z.cobrador cob
+            JOIN FETCH m.sucursal suc
+            JOIN FETCH suc.ciudad
             JOIN FETCH s.estado est
             WHERE s.sucursal.codigoSucursal = :codigoSucursal
               AND (LOWER(s.cuentaCorriente) LIKE LOWER(CONCAT('%', :filtro, '%'))
@@ -154,8 +165,24 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
                                  JOIN FETCH z.cobrador c
                                  JOIN FETCH m.sucursal suc
                                  JOIN FETCH suc.ciudad
-                        WHERE s.cuentaCorriente= ?1
+                        WHERE s.cuentaCorriente = ?1
                         """)
     Servicio encontrar(String cuentaCorriente);
+
+    @Query("""
+                        SELECT s FROM Servicio s
+                                 JOIN FETCH s.usuario u
+                                 JOIN FETCH s.categoria cat
+                                 JOIN FETCH s.estado est
+                                 JOIN FETCH s.manzana m
+                                 JOIN FETCH m.zona z
+                                 JOIN FETCH z.cobrador c
+                                 JOIN FETCH m.sucursal suc
+                                 JOIN FETCH suc.ciudad
+                        WHERE s.cuentaCorriente = :cuentaCorriente
+                          AND s.sucursal.codigoSucursal = :codigoSucursal
+                        """)
+    Servicio encontrarPorCuentaYSucursal(@Param("cuentaCorriente") String cuentaCorriente,
+            @Param("codigoSucursal") Integer codigoSucursal);
 
 }

@@ -1,6 +1,10 @@
 package ama.modulos.facturacionmovil;
 
 import ama.dao.ServicioDao;
+import ama.dao.DetalleTimbradoDao;
+import ama.dominio.DetalleTimbrado;
+import ama.dominio.DetalleTimbradoPK;
+import ama.servicio.NumeradorAutoimpresorService;
 import ama.dominio.EstadoCuenta;
 import ama.dominio.Servicio;
 import ama.dominio.UsuarioSistema;
@@ -62,6 +66,8 @@ public class FacturacionMovilController {
     private final ComprobanteService comprobantes;
     private final ParametroService parametros;
     private final DetalleTimbradoMovilRepository detallesTimbrado;
+    private final DetalleTimbradoDao detalleTimbradoDao;
+    private final NumeradorAutoimpresorService numeradorAutoimpresor;
     private final HttpSession session;
     private final ComprobanteController comprobanteController;
     private final ComprobanteMovilRepository comprobantesMovil;
@@ -76,7 +82,8 @@ public class FacturacionMovilController {
             DetalleTimbradoMovilRepository detallesTimbrado, HttpSession session,
             ComprobanteController comprobanteController,
             ComprobanteMovilRepository comprobantesMovil,
-            UbicacionServicioService ubicaciones) {
+            UbicacionServicioService ubicaciones, DetalleTimbradoDao detalleTimbradoDao,
+            NumeradorAutoimpresorService numeradorAutoimpresor) {
         this.cobradores = cobradores;
         this.comisiones = comisiones;
         this.condiciones = condiciones;
@@ -93,6 +100,8 @@ public class FacturacionMovilController {
         this.comprobanteController = comprobanteController;
         this.comprobantesMovil = comprobantesMovil;
         this.ubicaciones = ubicaciones;
+        this.detalleTimbradoDao = detalleTimbradoDao;
+        this.numeradorAutoimpresor = numeradorAutoimpresor;
     }
 
     @GetMapping("/catalogos")
@@ -214,19 +223,25 @@ public class FacturacionMovilController {
     @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR','SECRETARIO')")
     @Transactional(readOnly = true)
     public ResponseEntity<?> detallesTimbrado(@RequestParam Integer codigoPuntoExpedicion,
-            @RequestParam Integer codigoTipoComprobante) {
+            @RequestParam(required = false) Integer codigoTipoComprobante) {
         UsuarioSistema usuario = usuarioSession();
         if (usuario == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("mensaje", "Sesión vencida."));
         }
-        TipoComprobante tipo = tipos.encontrar(new TipoComprobante(codigoTipoComprobante));
-        if (tipo == null) {
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "El tipo de comprobante no existe."));
+        List<Object[]> filas;
+        if (codigoTipoComprobante == null) {
+            filas = detallesTimbrado.buscarActivos(
+                    usuario.getSucursal().getCodigoSucursal(), codigoPuntoExpedicion);
+        } else {
+            TipoComprobante tipo = tipos.encontrar(new TipoComprobante(codigoTipoComprobante));
+            if (tipo == null) {
+                return ResponseEntity.badRequest().body(Map.of("mensaje", "El tipo de comprobante no existe."));
+            }
+            String modoEmision = esAutoimpresor(tipo) ? "AUTOIMPRESOR" : "MANUAL";
+            filas = detallesTimbrado.buscarActivos(
+                    usuario.getSucursal().getCodigoSucursal(), codigoPuntoExpedicion, modoEmision);
         }
-        String modoEmision = esAutoimpresor(tipo) ? "AUTOIMPRESOR" : "MANUAL";
-        var filas = detallesTimbrado.buscarActivos(
-                usuario.getSucursal().getCodigoSucursal(), codigoPuntoExpedicion, modoEmision);
         return ResponseEntity.ok(filas.stream().map(x -> {
             String serie = String.valueOf(x[3]);
             Map<String, Object> fila = new LinkedHashMap<>();
@@ -252,8 +267,10 @@ public class FacturacionMovilController {
 
     @GetMapping("/numero-siguiente")
     @PreAuthorize("isAuthenticated()")
+    @Transactional(readOnly = true)
     public ResponseEntity<?> numeroSiguiente(@RequestParam Integer codigoPuntoExpedicion,
-            @RequestParam Integer codigoTipoComprobante, @RequestParam Integer codigoSerie) {
+            @RequestParam Integer codigoTipoComprobante, @RequestParam Integer codigoSerie,
+            @RequestParam(required = false) Integer codigoTimbrado) {
         UsuarioSistema usuario = usuarioSession();
         if (usuario == null) return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("mensaje", "Sesión vencida."));
         PuntoExpedicionPK punto = PuntoExpedicionPK.builder()
@@ -261,7 +278,39 @@ public class FacturacionMovilController {
                 .codigoPuntoExpedicion(codigoPuntoExpedicion).build();
         ComprobantePK clave = ComprobantePK.builder().puntoExpedicionPK(punto)
                 .codigoTipoComprobante(codigoTipoComprobante).codigoSerie(codigoSerie).build();
-        return ResponseEntity.ok(Map.of("numeroComprobante", comprobantes.getNumeroComprobante(clave)));
+        TipoComprobante tipo = tipos.encontrar(new TipoComprobante(codigoTipoComprobante));
+        if (tipo == null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "El tipo de comprobante no existe."));
+        }
+        boolean autoimpresor = esAutoimpresor(tipo);
+        var disponibles = detallesTimbrado.buscarActivos(usuario.getSucursal().getCodigoSucursal(),
+                codigoPuntoExpedicion, autoimpresor ? "AUTOIMPRESOR" : "MANUAL").stream()
+                .filter(fila -> ((Number) fila[2]).intValue() == codigoSerie)
+                .filter(fila -> codigoTimbrado == null || ((Number) fila[0]).intValue() == codigoTimbrado)
+                .toList();
+        if (disponibles.size() != 1) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje",
+                    "Seleccione un timbrado vigente para el punto, tipo y serie indicados."));
+        }
+        int timbrado = ((Number) disponibles.get(0)[0]).intValue();
+        DetalleTimbrado detalle = detalleTimbradoDao.findById(new DetalleTimbradoPK(
+                timbrado, codigoPuntoExpedicion, usuario.getSucursal().getCodigoSucursal())).orElse(null);
+        if (detalle == null) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "El detalle del timbrado no existe."));
+        }
+        try {
+            int siguiente = autoimpresor
+                    ? numeradorAutoimpresor.consultarSiguiente(detalle, codigoTipoComprobante)
+                    : Math.max(detalle.getNumeroDesde(), comprobantes.getNumeroComprobante(clave));
+            if (siguiente > detalle.getNumeroHasta() || siguiente > 9_999_999) {
+                throw new IllegalStateException("Se agotó el rango autorizado del timbrado ("
+                        + detalle.getNumeroDesde() + " a " + detalle.getNumeroHasta() + ").");
+            }
+            return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                    .body(Map.of("numeroComprobante", siguiente));
+        } catch (IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("mensaje", ex.getMessage()));
+        }
     }
 
     @GetMapping("/estado-cuenta")
@@ -272,9 +321,10 @@ public class FacturacionMovilController {
         if (usuario == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("mensaje", "Sesión vencida."));
         }
-        Servicio servicio = servicios.encontrar(cuentaCorriente == null ? "" : cuentaCorriente.trim());
-        if (servicio == null || servicio.getSucursal() == null
-                || !servicio.getSucursal().getCodigoSucursal().equals(usuario.getSucursal().getCodigoSucursal())) {
+        Servicio servicio = servicios.encontrarPorCuentaYSucursal(
+                cuentaCorriente == null ? "" : cuentaCorriente.trim(),
+                usuario.getSucursal().getCodigoSucursal());
+        if (servicio == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("mensaje", "Cuenta no encontrada en su sucursal."));
         }
         EstadoCuenta estado = calcularEstado(servicio, usuario);
@@ -307,7 +357,8 @@ public class FacturacionMovilController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("mensaje", "Cuenta no encontrada en su sucursal."));
         }
-        return ResponseEntity.ok(ubicaciones.consultar(servicio.getCuentaCorriente()));
+        return ResponseEntity.ok(ubicaciones.consultar(
+                servicio.getCuentaCorriente(), usuario.getSucursal().getCodigoSucursal()));
     }
 
     @PostMapping("/ubicacion")
@@ -332,7 +383,8 @@ public class FacturacionMovilController {
             return ResponseEntity.ok(ubicaciones.guardar(
                     servicio.getCuentaCorriente(), entrada.latitud(), entrada.longitud(),
                     entrada.precisionMetros(), entrada.metodo(),
-                    usuario.getCodigoUsuarioSistema(), "APP"));
+                    usuario.getCodigoUsuarioSistema(),
+                    usuario.getSucursal().getCodigoSucursal(), "APP"));
         } catch (IllegalArgumentException ex) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", ex.getMessage()));
         }
@@ -349,9 +401,10 @@ public class FacturacionMovilController {
         if (entrada.getCuentaCorriente() == null || entrada.getCuentaCorriente().isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "Seleccione una cuenta corriente."));
         }
-        Servicio servicio = servicios.encontrar(entrada.getCuentaCorriente());
-        if (servicio == null || servicio.getSucursal() == null
-                || !servicio.getSucursal().getCodigoSucursal().equals(usuario.getSucursal().getCodigoSucursal())) {
+        Servicio servicio = servicios.encontrarPorCuentaYSucursal(
+                entrada.getCuentaCorriente().trim(),
+                usuario.getSucursal().getCodigoSucursal());
+        if (servicio == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("mensaje", "Servicio no encontrado en su sucursal."));
         }
         if (entrada.getCantidadPago() == null || entrada.getCantidadPago() <= 0) {
@@ -494,11 +547,9 @@ public class FacturacionMovilController {
     }
 
     private Servicio servicioDeSucursal(String cuentaCorriente, UsuarioSistema usuario) {
-        Servicio servicio = servicios.encontrar(
-                cuentaCorriente == null ? "" : cuentaCorriente.trim());
-        return servicio != null && servicio.getSucursal() != null
-                && servicio.getSucursal().getCodigoSucursal().equals(
-                        usuario.getSucursal().getCodigoSucursal()) ? servicio : null;
+        return servicios.encontrarPorCuentaYSucursal(
+                cuentaCorriente == null ? "" : cuentaCorriente.trim(),
+                usuario.getSucursal().getCodigoSucursal());
     }
 
     public record UbicacionMovilRequest(

@@ -73,6 +73,12 @@ public class ImplServicio implements ServicioService {
 
     @Transactional(readOnly = true)
     @Override
+    public Servicio encontrar(String cuentaCorriente, Integer codigoSucursal) {
+        return servicioDao.encontrarPorCuentaYSucursal(cuentaCorriente, codigoSucursal);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public List<String> listaServicioCuenta(Servicio servicio) {
         return servicioDao.listaServicioCuenta(servicio.getUsuario().getCodigoUsuario());
     }

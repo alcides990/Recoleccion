@@ -27,7 +27,7 @@ public class Categoria implements Serializable {
     private String nombreCategoria;
 
     @NotNull(message = "Tarifa no puede estar vacio")
-    @Min(value = 1, message = "El monto de la tarifa debe ser mayor a cero")
+    @Min(value = 0, message = "El monto de la tarifa no puede ser negativo")
     private Double tarifa;
     
     @JoinColumn(name = "codigo_sucursal", referencedColumnName = "codigo_sucursal")

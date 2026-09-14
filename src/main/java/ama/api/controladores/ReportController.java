@@ -7,12 +7,16 @@ import ama.dominio.Cobrador;
 import ama.dominio.Comision;
 import ama.dominio.Sucursal;
 import ama.dominio.UsuarioSistema;
+import ama.modulos.rg90.Rg90Archivo;
+import ama.modulos.rg90.Rg90ExportService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.YearMonth;
+import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
 import javax.sql.DataSource;
@@ -32,6 +36,7 @@ import ama.servicio.ZonaService;
 import ama.servicio.CiudadService;
 import ama.servicio.SerieService;
 import ama.servicio.ComisionService;
+import ama.servicio.TipoComprobanteService;
 import ama.utilerias.ReportGenerator;
 import ama.utilerias.Reporte;
 import jakarta.servlet.http.HttpSession;
@@ -60,6 +65,10 @@ public class ReportController {
     private SerieService serieService;
     @Autowired
     private ComisionService comisionService;
+    @Autowired
+    private Rg90ExportService rg90ExportService;
+    @Autowired
+    private TipoComprobanteService tipoComprobanteService;
 
     @GetMapping
     public String getReporte(Model model) {
@@ -71,6 +80,7 @@ public class ReportController {
         model.addAttribute("totalServicios", servicioDao.contarServiciosPorSucursal(sucursal.getCodigoSucursal()));
         model.addAttribute("series", serieService.listar());
         model.addAttribute("comisiones", comisionService.listar());
+        model.addAttribute("tiposComprobante", tipoComprobanteService.listar());
 
      List<ZonaDTO> zona = servicioZona.listar()
         .stream()
@@ -277,9 +287,10 @@ public class ReportController {
         String nombre = "Ingresos por zona";
         parametro.put("desde", desde);
         parametro.put("hasta", hasta);
+        parametro.put("codigoSucursal", getSucursalSession().getCodigoSucursal());
         String ruta = "";
         if (grupo.equals("zona")) {
-            ruta = "reportes/ingresosPorZona.jrxml";
+            ruta = "reportes/ingresosPorZona.jasper";
         } else if (grupo.equals("cob")) {
             nombre = "Ingresos por cobrador";
             ruta = "reportes/ingresosPorCobrador.jasper";
@@ -291,21 +302,23 @@ public class ReportController {
             }
             nombre = "Comisiones - " + comision.getNombreComision();
             ruta = "reportes/comisionesPorCobrador.jrxml";
-            parametro.put("codigoSucursal", getSucursalSession().getCodigoSucursal());
             parametro.put("codigoComision", codigoComision);
             parametro.put("comisionSeleccionada", comision.getNombreComision());
         } else if (grupo.equals("seguimiento")) {
-            Cobrador cobrador = servicioCobrador.encontrar(new Cobrador(codigoCobrador));
-            if (cobrador == null) {
-                return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(Map.of("mensaje", "Seleccione un cobrador válido."));
+            String nombreCobrador = "Todos los cobradores";
+            if (codigoCobrador != 0) {
+                Cobrador cobrador = servicioCobrador.encontrar(new Cobrador(codigoCobrador));
+                if (cobrador == null) {
+                    return ResponseEntity.status(HttpStatus.CONFLICT)
+                            .body(Map.of("mensaje", "Seleccione un cobrador válido."));
+                }
+                nombreCobrador = cobrador.getNombreCompleto();
             }
-            nombre = "Seguimiento de cobranza - " + cobrador.getNombreCompleto();
-            ruta = "reportes/seguimientoCobrador.jasper";
-            parametro.put("codigoSucursal", getSucursalSession().getCodigoSucursal());
+            nombre = "Seguimiento de cobranza - " + nombreCobrador;
+            ruta = "reportes/seguimientoCobrador.jrxml";
             parametro.put("codigoCobrador", codigoCobrador);
             parametro.put("codigoSerie", codigoSerie);
-            parametro.put("cobrador", cobrador.getNombreCompleto());
+            parametro.put("cobrador", nombreCobrador);
         } else {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("mensaje", "Tipo de reporte no válido."));
@@ -350,6 +363,30 @@ public class ReportController {
                 .parametros(parametros)
                 .build();
         return new ReportGenerator().getReporte(reporte);
+    }
+
+    @PostMapping("/rg90/ventas")
+    public ResponseEntity<?> exportarRg90Ventas(
+            @RequestParam("periodo") String periodo,
+            @RequestParam(name = "identificador", defaultValue = "V0001") String identificador,
+            @RequestParam(name = "codigoTipoComprobante", defaultValue = "0") Integer codigoTipoComprobante) {
+        try {
+            YearMonth mes = YearMonth.parse(periodo);
+            Rg90Archivo archivo = rg90ExportService.exportarVentas(getSucursalSession(), mes, identificador,
+                    codigoTipoComprobante);
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("application/zip"))
+                    .contentLength(archivo.contenido().length)
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            ContentDisposition.attachment().filename(archivo.nombreZip()).build().toString())
+                    .body(archivo.contenido());
+        } catch (DateTimeParseException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("mensaje", "Seleccione un período mensual válido."));
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(Map.of("mensaje", ex.getMessage()));
+        }
     }
 
     @GetMapping("/imprimir")

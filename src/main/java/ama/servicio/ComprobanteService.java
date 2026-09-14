@@ -34,6 +34,8 @@ public interface ComprobanteService {
 
     public Optional<Comprobante> getUltimoComprobanteCuentaActivo(String cuentaCorriente);
 
+    public Optional<Comprobante> getUltimoComprobanteCuentaActivo(String cuentaCorriente, Integer codigoSucursal);
+
     public List<Object[]> getPagoDesdeAndSaldo(String cuentaCorriente);
 
     public List<Object[]> getEstadoCuentaMovil(String cuentaCorriente, Integer codigoSucursal);

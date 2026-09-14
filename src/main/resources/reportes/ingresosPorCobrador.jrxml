@@ -14,6 +14,7 @@
 	<parameter name="hasta" class="java.lang.String">
 		<defaultValueExpression><![CDATA[]]></defaultValueExpression>
 	</parameter>
+	<parameter name="codigoSucursal" class="java.lang.Integer"/>
 	<queryString>
 		<![CDATA[SELECT cob.codigo_cobrador, concat_ws(' ', cob.nombre, cob.apellido) AS cobrador,
 
@@ -30,10 +31,12 @@ SUM(CASE WHEN comp.codigo_estado = 1 THEN comp.total_importe END) AS importe
 FROM comprobantes AS comp
 JOIN cobradores AS  cob
   ON cob.codigo_cobrador = comp.codigo_cobrador
+ AND cob.codigo_sucursal = comp.codigo_sucursal
  WHERE	 comp.fecha_pago BETWEEN $P{desde}  AND  $P{hasta} 
+   AND comp.codigo_sucursal = $P{codigoSucursal}
   
-GROUP BY comp.codigo_cobrador
-ORDER BY  comp.codigo_cobrador ASC]]>
+GROUP BY cob.codigo_sucursal, cob.codigo_cobrador, cob.nombre, cob.apellido
+ORDER BY  cob.codigo_cobrador ASC]]>
 	</queryString>
 	<field name="codigo_cobrador" class="java.lang.Integer">
 		<property name="com.jaspersoft.studio.field.name" value="codigo_cobrador"/>

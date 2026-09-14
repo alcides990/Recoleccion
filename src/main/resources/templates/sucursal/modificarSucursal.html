@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html lang="es" xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org">
+<html lang="es" xmlns="http://www.w3.org/1999/xhtml" xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
     <head th:replace="~{layout/layout :: heat}"></head>
     <link rel="stylesheet" href="/css/sucursal/formulario.css">
 
@@ -24,7 +25,7 @@
                         <label class="form-label" for="sucursal">Sucursal</label>
                         <input type="text" name="nombreSucursal" id="sucursal" th:value="*{nombreSucursal}"
                                class="form-control" placeholder="Ejemplo: 001"
-                               th:disabled="${#authorization.expression('hasRole(''ROOT'')')}" />
+                               th:readonly="${#authorization.expression('hasAuthority(''ADMINISTRADOR'') and !hasAuthority(''ROOT'')')}" />
                     </div>
                     <div class="col-md-6">
                         <label class="form-label" for="ciudad">Ciudad</label>

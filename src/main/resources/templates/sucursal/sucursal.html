@@ -43,7 +43,7 @@
                                 <th>Celular</th>
                                 <th>Telefono</th>
                                 <th>Direccion</th>
-                                <th sec:authorize="hasAuthority('ROOT')">Acciones</th>
+                                <th sec:authorize="hasAnyAuthority('ROOT')">Acciones</th>
                             </tr>
                         </thead>
                         <tbody class="table-secondary">
@@ -51,8 +51,9 @@
                                 <td th:text="${sucursal.codigoSucursal}"> </td>
                                 <td th:text="${sucursal.nombreSucursal}"> Mostrar Sucursal </td>
                                 <td th:text="${sucursal.ciudad.nombreCiudad}"> Mostrar Ciudad </td>
-                                <td th:text="${sucursal.celular}"> Mostrar Ciudad </td>
-                                <td th:text="${sucursal.telefono}"> Mostrar Ciudad </td>
+                                <td th:text="${sucursal.celular}"> Mostrar celular </td>
+                                <td th:text="${sucursal.telefono}"> Mostrar telefono
+                                </td>
                                 <td th:text="${sucursal.direccion}"> </td>
                                 <td sec:authorize="hasAuthority('ROOT')">
                                     <a th:href="@{/sucursal/editar/} + ${sucursal.codigoSucursal}"

@@ -7,6 +7,29 @@
     margin-top: .95rem;
 }
 
+#ingresosV2 .ingresos-v2-main-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .85rem;
+}
+
+#ingresosV2 .ingresos-v2-comparativo-link {
+    display: inline-flex;
+    align-items: center;
+    gap: .42rem;
+    border: 1px solid var(--btn-color);
+    border-radius: .5rem;
+    color: var(--btn-color);
+    font-weight: 700;
+}
+
+#ingresosV2 .ingresos-v2-comparativo-link:hover,
+#ingresosV2 .ingresos-v2-comparativo-link:focus {
+    background: var(--btn-color);
+    color: #fff;
+}
+
 #ingresosV2 .ingresos-v2-card {
     padding: 1.15rem;
     border: 1px solid var(--borde-suave);
@@ -98,6 +121,78 @@
     max-height: 19rem;
 }
 
+#ingresosV2 .comparativo-card {
+    padding-bottom: 1rem;
+}
+
+#ingresosV2 .comparativo-periodos {
+    margin-top: .35rem;
+}
+
+#ingresosV2 .comparativo-color {
+    width: 100%;
+    min-height: 2.38rem;
+    padding: .28rem;
+}
+
+#ingresosV2 .comparativo-chart-wrap {
+    min-height: 24rem;
+    margin-top: .65rem;
+}
+
+#ingresosV2 .comparativo-chart-wrap canvas {
+    max-height: 24rem;
+}
+
+#ingresosV2 .comparativo-tabla-card {
+    overflow: hidden;
+    margin-top: .75rem;
+    padding: .15rem .28rem;
+}
+
+@media (min-width: 992px) {
+    #ingresosV2 .comparativo-tabla-card {
+        width: 50%;
+    }
+}
+
+#ingresosV2 .comparativo-tabla {
+    margin-bottom: 0;
+    color: #343a40;
+    font-size: .76rem;
+}
+
+#ingresosV2 .comparativo-tabla thead th {
+    padding: .22rem .25rem;
+    border-bottom: 1px solid rgba(108, 117, 125, .2);
+    color: #545c63;
+    font-size: .66rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    white-space: nowrap;
+}
+
+#ingresosV2 .comparativo-tabla tbody tr:nth-child(even) {
+    background: #f8f9fa;
+}
+
+#ingresosV2 .comparativo-tabla tbody td {
+    max-width: 18rem;
+    padding: .18rem .25rem;
+    border-color: rgba(108, 117, 125, .12);
+    vertical-align: middle;
+    white-space: nowrap;
+}
+
+#ingresosV2 .comparativo-tabla tbody td:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#ingresosV2 .comparativo-tabla tbody td:not(:first-child) {
+    font-weight: 700;
+}
+
 #ingresosV2 .ingresos-v2-resumen {
     margin-top: .8rem;
 }
@@ -147,6 +242,11 @@
 }
 
 @media (max-width: 575.98px) {
+    #ingresosV2 .ingresos-v2-main-header {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
     #ingresosV2 .ingresos-v2-card {
         padding: .9rem;
     }

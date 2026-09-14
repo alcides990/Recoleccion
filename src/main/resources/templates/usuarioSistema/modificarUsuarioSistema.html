@@ -63,11 +63,34 @@
                             </div>
                         </section>
 
-                        <div class="usuario-sistema-nota">
+                        <section class="usuario-sistema-section"
+                                 th:if="${esRoot and usuarioSistema.codigoUsuarioSistema == null}">
+                            <h4><i class="fa-solid fa-building"></i> Sucursal</h4>
+                            <div class="row g-3">
+                                <div class="col-md-7">
+                                    <label class="form-label" for="sucursalUsuarioSistema">Sucursal del usuario</label>
+                                    <select id="sucursalUsuarioSistema" class="form-select"
+                                            name="sucursal.codigoSucursal" required>
+                                        <option th:each="sucursal : ${sucursales}"
+                                                th:value="${sucursal.codigoSucursal}"
+                                                th:text="${sucursal.nombreSucursal} + ' - ' + ${sucursal.ciudad.nombreCiudad}"
+                                                th:selected="${usuarioSistema.sucursal != null and sucursal.codigoSucursal == usuarioSistema.sucursal.codigoSucursal}">
+                                            Sucursal
+                                        </option>
+                                    </select>
+                                    <small class="form-text">El usuario será creado en la sucursal seleccionada.</small>
+                                </div>
+                            </div>
+                        </section>
+
+                        <div class="usuario-sistema-nota"
+                             th:if="${!esRoot or usuarioSistema.codigoUsuarioSistema != null}">
                             <i class="fa-solid fa-shield-halved"></i>
                             <div>
-                                <strong>Sucursal asignada automáticamente</strong>
-                                <span>El nuevo usuario pertenecerá a la misma sucursal del usuario que realiza el registro. Los roles se asignan después de guardar.</span>
+                                <strong th:text="${usuarioSistema.codigoUsuarioSistema == null ? 'Sucursal asignada automáticamente' : 'Sucursal del usuario'}">Sucursal asignada automáticamente</strong>
+                                <span th:if="${usuarioSistema.codigoUsuarioSistema == null}">El nuevo usuario pertenecerá a la misma sucursal del usuario que realiza el registro. Los roles se asignan después de guardar.</span>
+                                <span th:if="${usuarioSistema.codigoUsuarioSistema != null}"
+                                      th:text="${usuarioSistema.sucursal.nombreSucursal}">Sucursal</span>
                             </div>
                         </div>
                     </div>

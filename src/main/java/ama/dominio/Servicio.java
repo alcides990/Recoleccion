@@ -17,7 +17,12 @@ import org.springframework.format.annotation.DateTimeFormat;
 public class Servicio implements Serializable {
 
     private static final long serialVersionUID = 1L;
+
     @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "codigo_servicio")
+    private Integer codigoServicio;
+
     @Basic(optional = false)
     @Column(name = "cuenta_corriente")
     @NotBlank(message = "Cuentacorriente no puede estar vacio")
@@ -56,6 +61,9 @@ public class Servicio implements Serializable {
     @JoinColumn(name = "codigo_sucursal", referencedColumnName = "codigo_sucursal", insertable = false, updatable = false)
     @ManyToOne(optional = false, fetch = FetchType.LAZY)
     private Sucursal sucursal;
+
+    @Column(name = "codigo_sucursal", insertable = false, updatable = false)
+    private Integer codigoSucursal;
 
     @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     @JoinColumns({
