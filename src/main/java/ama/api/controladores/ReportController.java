@@ -15,7 +15,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.sql.Connection;
 import java.sql.SQLException;
-import java.time.YearMonth;
+import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.HashMap;
 import java.util.Map;
@@ -36,6 +36,7 @@ import ama.servicio.ZonaService;
 import ama.servicio.CiudadService;
 import ama.servicio.SerieService;
 import ama.servicio.ComisionService;
+import ama.servicio.SucursalService;
 import ama.servicio.TipoComprobanteService;
 import ama.utilerias.ReportGenerator;
 import ama.utilerias.Reporte;
@@ -66,6 +67,8 @@ public class ReportController {
     @Autowired
     private ComisionService comisionService;
     @Autowired
+    private SucursalService sucursalService;
+    @Autowired
     private Rg90ExportService rg90ExportService;
     @Autowired
     private TipoComprobanteService tipoComprobanteService;
@@ -81,6 +84,8 @@ public class ReportController {
         model.addAttribute("series", serieService.listar());
         model.addAttribute("comisiones", comisionService.listar());
         model.addAttribute("tiposComprobante", tipoComprobanteService.listar());
+        model.addAttribute("sucursalesRg90", esRoot(getUserSession()) ? sucursalService.listar() : List.of(sucursal));
+        model.addAttribute("puedeExportarRg90Todas", esRoot(getUserSession()));
 
      List<ZonaDTO> zona = servicioZona.listar()
         .stream()
@@ -367,22 +372,23 @@ public class ReportController {
 
     @PostMapping("/rg90/ventas")
     public ResponseEntity<?> exportarRg90Ventas(
-            @RequestParam("periodo") String periodo,
-            @RequestParam(name = "identificador", defaultValue = "V0001") String identificador,
-            @RequestParam(name = "codigoTipoComprobante", defaultValue = "0") Integer codigoTipoComprobante) {
+            @RequestParam("desde") String desde,
+            @RequestParam("hasta") String hasta,
+            @RequestParam(name = "codigoTipoComprobante", defaultValue = "0") Integer codigoTipoComprobante,
+            @RequestParam(name = "codigoSucursal", required = false) Integer codigoSucursal) {
         try {
-            YearMonth mes = YearMonth.parse(periodo);
-            Rg90Archivo archivo = rg90ExportService.exportarVentas(getSucursalSession(), mes, identificador,
-                    codigoTipoComprobante);
+            int sucursalFiltro = resolverSucursalRg90(codigoSucursal);
+            Rg90Archivo archivo = rg90ExportService.exportarVentas(getSucursalSession(), sucursalFiltro,
+                    LocalDate.parse(desde), LocalDate.parse(hasta), codigoTipoComprobante);
             return ResponseEntity.ok()
-                    .contentType(MediaType.parseMediaType("application/zip"))
+                    .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
                     .contentLength(archivo.contenido().length)
                     .header(HttpHeaders.CONTENT_DISPOSITION,
-                            ContentDisposition.attachment().filename(archivo.nombreZip()).build().toString())
+                            ContentDisposition.attachment().filename(archivo.nombreArchivo()).build().toString())
                     .body(archivo.contenido());
         } catch (DateTimeParseException ex) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(Map.of("mensaje", "Seleccione un período mensual válido."));
+                    .body(Map.of("mensaje", "Seleccione un rango de fechas válido."));
         } catch (IllegalArgumentException | IllegalStateException ex) {
             return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(Map.of("mensaje", ex.getMessage()));
@@ -409,5 +415,19 @@ public class ReportController {
 
     private Sucursal getSucursalSession() {
         return getUserSession().getSucursal();
+    }
+
+    private int resolverSucursalRg90(Integer codigoSucursal) {
+        if (esRoot(getUserSession())) {
+            return codigoSucursal == null ? getSucursalSession().getCodigoSucursal() : codigoSucursal;
+        }
+        return getSucursalSession().getCodigoSucursal();
+    }
+
+    private boolean esRoot(UsuarioSistema usuario) {
+        return usuario != null && usuario.getDetalleUsuarioSistema() != null
+                && usuario.getDetalleUsuarioSistema().stream()
+                        .anyMatch(detalle -> detalle.getRol() != null
+                        && "ROOT".equals(detalle.getRol().getNombre()));
     }
 }

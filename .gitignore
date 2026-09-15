@@ -43,8 +43,7 @@ build/
 /nbactions.tmp
 /*.apk
 /*.sql
-/DataSqlImport/*_origen.csv
-/DataSqlImport/*_origen.json
+/DataSqlImport/
 
 ### Separate Android workspaces (versioned independently) ###
 /android-facturacion/

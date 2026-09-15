@@ -41,10 +41,10 @@
                 <div class="col-md-6 col-xl-4">
                     <button class="reporte-opcion" type="button" data-bs-toggle="modal" data-bs-target="#rg90-ventas-modal"
                             data-bs-placement="top" title="Exportar ventas RG90">
-                        <span class="reporte-opcion-icon"><i class="fa-solid fa-file-zipper"></i></span>
+                        <span class="reporte-opcion-icon"><i class="fa-solid fa-file-csv"></i></span>
                         <span class="reporte-opcion-contenido">
                             <strong>Exportación RG90</strong>
-                            <small>Genera el ZIP mensual de ventas para Marangatu.</small>
+                            <small>Genera el CSV de ventas para Marangatu.</small>
                         </span>
                         <i class="fa-solid fa-chevron-right reporte-opcion-flecha" aria-hidden="true"></i>
                     </button>
@@ -165,11 +165,15 @@
                     <div class="mensaje-alerta" id="contenedor-alertas-rg90"></div>
                     <form id="frm-rg90-ventas" th:action="@{/reporte/rg90/ventas}" method="post">
                         <div class="modal-body reporte-modal-body">
-                            <p class="reporte-modal-descripcion">Genera un archivo CSV zipeado, sin cabecera, para importar ventas en Marangatu.</p>
+                            <p class="reporte-modal-descripcion">Genera un archivo CSV, sin cabecera, para importar ventas en Marangatu.</p>
                             <div class="row g-3">
                                 <div class="col-sm-6">
-                                    <label class="form-label" for="rg90-periodo">Período</label>
-                                    <input class="form-control" id="rg90-periodo" name="periodo" type="month" required>
+                                    <label class="form-label" for="rg90-desde">Desde</label>
+                                    <input class="form-control" id="rg90-desde" name="desde" type="text" autocomplete="off" required>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="rg90-hasta">Hasta</label>
+                                    <input class="form-control" id="rg90-hasta" name="hasta" type="text" autocomplete="off" required>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label" for="rg90-tipo-comprobante">Tipo comprobante</label>
@@ -181,17 +185,20 @@
                                     </select>
                                 </div>
                                 <div class="col-sm-6">
-                                    <label class="form-label" for="rg90-identificador">Identificador</label>
-                                    <input class="form-control text-uppercase" id="rg90-identificador"
-                                           name="identificador" type="text" maxlength="5" value="V0001"
-                                           pattern="[A-Za-z0-9]{1,5}" required>
+                                    <label class="form-label" for="rg90-sucursal">Sucursal</label>
+                                    <select class="form-select" id="rg90-sucursal" name="codigoSucursal">
+                                        <option th:if="${puedeExportarRg90Todas}" value="0">Todas</option>
+                                        <option th:each="sucursalItem : ${sucursalesRg90}"
+                                                th:value="${sucursalItem.codigoSucursal}"
+                                                th:text="${sucursalItem.nombreSucursal + ' - ' + sucursalItem.ciudad.nombreCiudad}"></option>
+                                    </select>
                                 </div>
                             </div>
                         </div>
                         <div class="modal-footer reporte-modal-footer">
                             <button type="button" class="btn reporte-btn-secundario" data-bs-dismiss="modal">Cancelar</button>
                             <button type="submit" class="btn reporte-btn-primario">
-                                <i class="fa-solid fa-file-arrow-down"></i> Descargar ZIP
+                                <i class="fa-solid fa-file-arrow-down"></i> Descargar CSV
                             </button>
                         </div>
                     </form>
@@ -506,6 +513,8 @@
             datePickerInit('#comisiones-hasta');
             datePickerInit('#egresos-desde');
             datePickerInit('#egresos-hasta');
+            datePickerInit('#rg90-desde');
+            datePickerInit('#rg90-hasta');
             $.getJSON('/egresos/catalogos/CATEGORIA_PRODUCTO').done(categorias => {
                 const selector = $('#egresos-categoria').empty().append($('<option>').val('').text('Todas'));
                 categorias.forEach(categoria => selector.append($('<option>').val(categoria.id).text(categoria.nombre)));
@@ -523,7 +532,8 @@
                 $('#comisiones-hasta').val(fechaFormateada);
                 $('#egresos-desde').val(fechaFormateada);
                 $('#egresos-hasta').val(fechaFormateada);
-                $('#rg90-periodo').val(año + '-' + mes);
+                $('#rg90-desde').val(fechaFormateada);
+                $('#rg90-hasta').val(fechaFormateada);
             }
 
             function actualizarSeguimientoCobrador() {
@@ -622,7 +632,7 @@
                     const nombre = decodeURIComponent(
                             disposicion.match(/filename\*=UTF-8''([^;]+)/)?.[1]
                             || disposicion.match(/filename="?([^";]+)"?/)?.[1]
-                            || 'rg90-ventas.zip');
+                            || 'rg90-ventas.csv');
                     const url = URL.createObjectURL(archivo);
                     const enlace = document.createElement('a');
                     enlace.href = url;

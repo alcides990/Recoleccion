@@ -59,30 +59,6 @@
     background: rgba(255, 255, 255, .94);
 }
 
-#comprobantesV2 .dataTables_scroll {
-    border: 1px solid rgba(108, 117, 125, .18);
-    border-radius: .5rem;
-}
-
-#comprobantesV2 .dataTables_scrollHead {
-    border-radius: .48rem .48rem 0 0;
-}
-
-#comprobantesV2 .dataTables_scrollBody {
-    border-bottom: 0 !important;
-    -webkit-overflow-scrolling: touch;
-}
-
-#comprobantesV2 .dataTables_scrollBody > table > thead,
-#comprobantesV2 .dt-scroll-body > table > thead {
-    display: none !important;
-}
-
-#comprobantesV2 .dataTables_scrollHead table,
-#comprobantesV2 .dataTables_scrollBody table {
-    min-width: 56rem;
-}
-
 #comprobantesV2 #tablaComprobantesV2 {
     margin-bottom: 0;
 }

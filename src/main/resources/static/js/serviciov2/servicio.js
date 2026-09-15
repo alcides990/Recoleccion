@@ -76,6 +76,130 @@ import {tabuladorFormulario} from '/js/utils.js';
               tabuladorFormulario('#formUbicacionServicio');
           });
 
+          const modalUsuarioRapido = document.getElementById('usuarioRapidoModal')
+                  ? new bootstrap.Modal(document.getElementById('usuarioRapidoModal'))
+                  : null;
+          const modalServicioElemento = document.getElementById('servicioModal');
+          const modalServicio = modalServicioElemento ? bootstrap.Modal.getOrCreateInstance(modalServicioElemento) : null;
+          let volverAlServicioDesdeUsuario = false;
+
+          function limpiarUsuarioRapido() {
+              const formulario = document.getElementById('frm-usuario-rapido');
+              if (formulario) formulario.reset();
+              $('#usuarioRapidoAlerta').addClass('d-none').removeClass('alert-danger alert-success').text('');
+              $('#nuevoUsuarioSucursal').val($('#sucursal').val());
+              const estadoActivo = $('#nuevoUsuarioEstado option').filter(function () {
+                  return String($(this).text()).trim().toUpperCase() === 'ACTIVO';
+              }).val();
+              if (estadoActivo) $('#nuevoUsuarioEstado').val(estadoActivo);
+              const busqueda = String($('#buscarUsuario').val() || '').trim();
+              if (/^[0-9.-]+$/.test(busqueda)) {
+                  $('#nuevoUsuarioDocumento').val(busqueda);
+              } else if (busqueda) {
+                  const partes = busqueda.split(/\s+/);
+                  $('#nuevoUsuarioNombre').val(partes.shift() || '');
+                  $('#nuevoUsuarioApellido').val(partes.join(' '));
+              }
+          }
+
+          function mostrarErrorUsuarioRapido(mensaje) {
+              $('#usuarioRapidoAlerta')
+                      .removeClass('d-none alert-success')
+                      .addClass('alert-danger')
+                      .text(mensaje);
+          }
+
+          $('#agregarUsuarioServicio').on('click', function () {
+              if (!modalUsuarioRapido || !modalServicioElemento) return;
+              limpiarUsuarioRapido();
+              volverAlServicioDesdeUsuario = $(modalServicioElemento).hasClass('show');
+              if (volverAlServicioDesdeUsuario) {
+                  $(modalServicioElemento).one('hidden.bs.modal', function () {
+                      modalUsuarioRapido.show();
+                      setTimeout(() => $('#nuevoUsuarioDocumento').trigger('focus'), 300);
+                  });
+                  modalServicio.hide();
+              } else {
+                  modalUsuarioRapido.show();
+                  setTimeout(() => $('#nuevoUsuarioDocumento').trigger('focus'), 300);
+              }
+          });
+
+          $('#usuarioRapidoModal').on('hidden.bs.modal', function () {
+              if (volverAlServicioDesdeUsuario && modalServicio) {
+                  volverAlServicioDesdeUsuario = false;
+                  modalServicio.show();
+              }
+          });
+
+          $('#frm-usuario-rapido').on('keydown', 'input, select', function (event) {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              const campos = $('#frm-usuario-rapido').find('input:visible, select:visible, button:visible')
+                      .filter(':enabled');
+              const indice = campos.index(this);
+              campos.eq(indice + 1).trigger('focus');
+          });
+
+          async function guardarUsuarioRapido(event) {
+              event.preventDefault();
+              const formulario = document.getElementById('frm-usuario-rapido');
+              if (!formulario.reportValidity()) return;
+              const boton = $('#guardarUsuarioRapido');
+              const contenidoOriginal = boton.html();
+              boton.prop('disabled', true)
+                      .html('<span class="spinner-border spinner-border-sm"></span> Guardando…');
+              $('#usuarioRapidoAlerta').addClass('d-none').text('');
+              try {
+                  const respuesta = await fetch('/servicio/usuario-rapido', {
+                      method: 'POST',
+                      headers: {
+                          'Content-Type': 'application/json',
+                          'X-CSRF-TOKEN': tokenCsrf
+                      },
+                      body: JSON.stringify({
+                          tipoDocumento: Number($('#nuevoUsuarioTipoDocumento').val()),
+                          numeroDocumento: $('#nuevoUsuarioDocumento').val(),
+                          nombre: $('#nuevoUsuarioNombre').val(),
+                          apellido: $('#nuevoUsuarioApellido').val(),
+                          celular: $('#nuevoUsuarioCelular').val(),
+                          correo: $('#nuevoUsuarioCorreo').val(),
+                          barrio: $('#nuevoUsuarioBarrio').val(),
+                          direccion: $('#nuevoUsuarioDireccion').val(),
+                          observacion: $('#nuevoUsuarioObservacion').val(),
+                          sucursal: Number($('#nuevoUsuarioSucursal').val()),
+                          estado: Number($('#nuevoUsuarioEstado').val())
+                      })
+                  });
+                  if (!respuesta.ok) {
+                      throw new Error(await respuesta.text() || 'No se pudo guardar el usuario.');
+                  }
+                  const usuario = await respuesta.json();
+                  $('#codigoUsuario').val(usuario.codigoUsuario);
+                  $('#numeroDocumento').val(usuario.numeroDocumento || '');
+                  $('#buscarUsuario').val(usuario.nombreCompleto || '');
+                  if (!String($('#direccion').val() || '').trim() && usuario.direccion) {
+                      $('#direccion').val(usuario.direccion);
+                  }
+                  modalUsuarioRapido.hide();
+                  mostrarAlerta({
+                      mensaje: 'Usuario agregado y seleccionado para la cuenta.',
+                      tipo: 'success',
+                      time: 5000
+                  });
+                  $('#fechaInicio').trigger('focus');
+              } catch (error) {
+                  mostrarErrorUsuarioRapido(error.message);
+              } finally {
+                  boton.prop('disabled', false).html(contenidoOriginal);
+              }
+          }
+
+          $('#frm-usuario-rapido').on('submit', function (event) {
+              event.preventDefault();
+          });
+          $('#guardarUsuarioRapido').on('click', guardarUsuarioRapido);
+
           $("#btnAgrerar").click(function (event) {
               event.preventDefault();
               $("#limpiarFiltroCategoriaServicio").trigger('click');

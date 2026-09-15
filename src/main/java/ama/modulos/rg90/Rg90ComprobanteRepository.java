@@ -23,12 +23,13 @@ public interface Rg90ComprobanteRepository extends JpaRepository<Comprobante, Co
     @Query("""
             select c
              from Comprobante c
-             where c.comprobantePK.puntoExpedicionPK.codigoSucursal = :sucursal
+             where (:sucursal = 0 or c.comprobantePK.puntoExpedicionPK.codigoSucursal = :sucursal)
                and c.estado.codigoEstado = 1
                and c.fechaPago between :desde and :hasta
                and (:tipoComprobante = 0
                     or c.comprobantePK.codigoTipoComprobante = :tipoComprobante)
              order by c.fechaPago,
+                      c.comprobantePK.puntoExpedicionPK.codigoSucursal,
                       c.comprobantePK.puntoExpedicionPK.codigoPuntoExpedicion,
                       c.comprobantePK.codigoSerie,
                       c.comprobantePK.numeroComprobante
