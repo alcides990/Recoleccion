@@ -59,6 +59,8 @@ public class ServicioController {
 
     @Autowired
     private EstadoService servicioEstado;
+    @Autowired
+    private TipoDocumentoService servicioTipoDocumento;
 
     @Autowired
     private ComprobanteService comprobanteService;
@@ -103,6 +105,7 @@ public class ServicioController {
 
         var estado = servicioEstado.findByEstadoIn(Arrays.asList("ACTIVO", "INACTIVO"));
         modelo.addAttribute("estado", estado);
+        modelo.addAttribute("tipoDocumento", servicioTipoDocumento.listar());
 
         return "servicio/servicio";
     }
@@ -115,6 +118,7 @@ public class ServicioController {
         modelo.addAttribute("categorias", servicioCategoria.listar(getSucursalSession()));
         modelo.addAttribute("sucursales", getSucursalSession());
         modelo.addAttribute("estado", servicioEstado.findByEstadoIn(Arrays.asList("ACTIVO", "INACTIVO")));
+        modelo.addAttribute("tipoDocumento", servicioTipoDocumento.listar());
         return "servicio/servicio";
     }
 
@@ -604,6 +608,59 @@ public class ServicioController {
     public record UbicacionSolicitud(String cuentaCorriente, BigDecimal latitud,
             BigDecimal longitud, BigDecimal precisionMetros, String metodo) {}
     public record UbicacionPegadaSolicitud(String valor) {}
+    public record UsuarioRapidoSolicitud(Integer tipoDocumento, String numeroDocumento,
+            String nombre, String apellido, String celular, String correo, String barrio,
+            String direccion, String observacion, Integer sucursal, Integer estado) {}
+
+    @PostMapping("/usuario-rapido")
+    @ResponseBody
+    @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR','SECRETARIO')")
+    @Transactional
+    public ResponseEntity<?> guardarUsuarioRapido(@RequestBody UsuarioRapidoSolicitud solicitud) {
+        UsuarioSistema usuarioSesion = getUserSession();
+        if (solicitud == null || solicitud.tipoDocumento() == null
+                || solicitud.nombre() == null || solicitud.nombre().isBlank()
+                || solicitud.sucursal() == null || solicitud.estado() == null) {
+            return ResponseEntity.badRequest().body("Complete tipo de documento, nombre, sucursal y estado.");
+        }
+        Integer sucursalSolicitada = esRoot(usuarioSesion)
+                ? solicitud.sucursal()
+                : getSucursalSession().getCodigoSucursal();
+        TipoDocumento tipoDocumento = servicioTipoDocumento.encontrar(tipoDocumento(solicitud.tipoDocumento()));
+        Estado estado = servicioEstado.encontrar(new Estado(solicitud.estado()));
+        Sucursal sucursal = servicioSucursal.encontrar(new Sucursal(sucursalSolicitada));
+        if (tipoDocumento == null || estado == null || sucursal == null) {
+            return ResponseEntity.badRequest().body("Tipo de documento, estado o sucursal no válido.");
+        }
+        Usuario usuario = new Usuario();
+        Integer ultimoCodigoUsuario = servicioUsuario.getCodigoUsuario();
+        usuario.setCodigoUsuario((ultimoCodigoUsuario == null ? 0 : ultimoCodigoUsuario) + 1);
+        usuario.setTipoDocumento(tipoDocumento);
+        usuario.setNumeroDocumento(texto(solicitud.numeroDocumento(), 40));
+        usuario.setNombre(texto(solicitud.nombre(), 120));
+        usuario.setApellido(texto(solicitud.apellido(), 120));
+        usuario.setCelular(texto(solicitud.celular(), 60));
+        String correo = texto(solicitud.correo(), 150);
+        usuario.setCorreo(correo.isBlank() ? null : correo.toLowerCase());
+        usuario.setBarrio(texto(solicitud.barrio(), 120));
+        usuario.setDireccion(texto(solicitud.direccion(), 250));
+        usuario.setObservacion(texto(solicitud.observacion(), 250));
+        usuario.setSucursal(sucursal);
+        usuario.setEstado(estado);
+        Map<String, Object> datosAntes = auditoriaEntidad.usuario(null);
+        servicioUsuario.guardar(usuario);
+        auditoriaEntidad.registrar("USUARIO", "ALTA", String.valueOf(usuario.getCodigoUsuario()),
+                datosAntes, auditoriaEntidad.usuario(usuario), null);
+        Map<String, Object> respuesta = new LinkedHashMap<>();
+        respuesta.put("codigoUsuario", usuario.getCodigoUsuario());
+        respuesta.put("numeroDocumento", usuario.getNumeroDocumento());
+        respuesta.put("nombre", usuario.getNombre());
+        respuesta.put("apellido", usuario.getApellido());
+        respuesta.put("nombreCompleto", (usuario.getNombre() + " " + (usuario.getApellido() == null
+                ? "" : usuario.getApellido())).trim());
+        respuesta.put("direccion", usuario.getDireccion());
+        return ResponseEntity.ok(respuesta);
+    }
 
     @PostMapping("/editar")
     @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
@@ -693,5 +750,23 @@ public class ServicioController {
 
     private Sucursal getSucursalSession() {
         return getUserSession().getSucursal();
+    }
+
+    private TipoDocumento tipoDocumento(Integer codigo) {
+        TipoDocumento tipoDocumento = new TipoDocumento();
+        tipoDocumento.setCodigoTipoDocumento(codigo);
+        return tipoDocumento;
+    }
+
+    private String texto(String valor, int maximo) {
+        String limpio = valor == null ? "" : valor.trim().replaceAll("\\s+", " ");
+        return limpio.length() <= maximo ? limpio : limpio.substring(0, maximo);
+    }
+
+    private boolean esRoot(UsuarioSistema usuario) {
+        return usuario != null && usuario.getDetalleUsuarioSistema() != null
+                && usuario.getDetalleUsuarioSistema().stream()
+                        .anyMatch(detalle -> detalle.getRol() != null
+                        && "ROOT".equals(detalle.getRol().getNombre()));
     }
 }

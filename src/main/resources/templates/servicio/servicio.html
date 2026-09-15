@@ -276,8 +276,14 @@
                                 </div>
                                 <div class="col-md-5">
                                     <label class="form-label" for="buscarUsuario">Usuario</label>
-                                    <input class="form-control" type="text" name="buscarUsuario" id="buscarUsuario"
-                                           placeholder="Buscar por RUC, CI o nombre" required>
+                                    <div class="input-group">
+                                        <input class="form-control" type="text" name="buscarUsuario" id="buscarUsuario"
+                                               placeholder="Buscar por RUC, CI o nombre" required>
+                                        <button class="btn btn-outline-primary" type="button" id="agregarUsuarioServicio"
+                                                title="Agregar usuario nuevo" aria-label="Agregar usuario nuevo">
+                                            <i class="fa-solid fa-user-plus"></i>
+                                        </button>
+                                    </div>
                                 </div>
                                 <div class="col-md-4">
                                     <label class="form-label" for="fechaInicio">Fecha de inicio</label>
@@ -344,6 +350,90 @@
                             <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
                             <button type="submit" name="guardar" class="btn btn-primario">
                                 <i class="fa-solid fa-floppy-disk"></i> Guardar servicio
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="usuarioRapidoModal" tabindex="-1" aria-labelledby="usuarioRapidoTitulo"
+             aria-hidden="true" data-bs-backdrop="static">
+            <div class="modal-dialog modal-lg modal-dialog-centered" role="document">
+                <div class="modal-content">
+                    <div class="modal-header servicio-v2-header">
+                        <div>
+                            <span class="servicio-v2-kicker">Gestión de cuentas</span>
+                            <h5 class="modal-title" id="usuarioRapidoTitulo">Agregar usuario</h5>
+                        </div>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <form id="frm-usuario-rapido">
+                        <div class="modal-body">
+                            <div id="usuarioRapidoAlerta" class="alert d-none" role="alert"></div>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label" for="nuevoUsuarioTipoDocumento">Tipo documento</label>
+                                    <select id="nuevoUsuarioTipoDocumento" class="form-select" required>
+                                        <option th:each="tipo : ${tipoDocumento}"
+                                                th:value="${tipo.codigoTipoDocumento}"
+                                                th:text="${tipo.tipoDocumento}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="nuevoUsuarioDocumento">RUC / CI</label>
+                                    <input id="nuevoUsuarioDocumento" class="form-control" maxlength="40" autocomplete="off">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="nuevoUsuarioCelular">Celular</label>
+                                    <input id="nuevoUsuarioCelular" class="form-control" maxlength="60" inputmode="tel">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="nuevoUsuarioNombre">Nombre</label>
+                                    <input id="nuevoUsuarioNombre" class="form-control" maxlength="120" required>
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="nuevoUsuarioApellido">Apellido</label>
+                                    <input id="nuevoUsuarioApellido" class="form-control" maxlength="120">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="nuevoUsuarioCorreo">Correo</label>
+                                    <input id="nuevoUsuarioCorreo" type="email" class="form-control" maxlength="150">
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label" for="nuevoUsuarioBarrio">Barrio</label>
+                                    <input id="nuevoUsuarioBarrio" class="form-control" maxlength="120">
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label" for="nuevoUsuarioDireccion">Dirección</label>
+                                    <input id="nuevoUsuarioDireccion" class="form-control" maxlength="250">
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="nuevoUsuarioEstado">Estado</label>
+                                    <select id="nuevoUsuarioEstado" class="form-select" required>
+                                        <option th:each="estadoItem : ${estado}"
+                                                th:value="${estadoItem.codigoEstado}"
+                                                th:text="${estadoItem.estado}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-md-8">
+                                    <label class="form-label" for="nuevoUsuarioSucursal">Sucursal</label>
+                                    <select id="nuevoUsuarioSucursal" class="form-select" required>
+                                        <option th:each="sucursalItem : ${sucursales}"
+                                                th:value="${sucursalItem.codigoSucursal}"
+                                                th:text="${sucursalItem.nombreSucursal} + '-' + ${sucursalItem.ciudad.nombreCiudad}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label" for="nuevoUsuarioObservacion">Observación</label>
+                                    <input id="nuevoUsuarioObservacion" class="form-control" maxlength="250">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                            <button type="button" id="guardarUsuarioRapido" class="btn btn-primario">
+                                <i class="fa-solid fa-floppy-disk"></i> Guardar usuario
                             </button>
                         </div>
                     </form>

@@ -36,6 +36,7 @@ import ama.servicio.ZonaService;
 import ama.servicio.CiudadService;
 import ama.servicio.SerieService;
 import ama.servicio.ComisionService;
+import ama.servicio.SucursalService;
 import ama.servicio.TipoComprobanteService;
 import ama.utilerias.ReportGenerator;
 import ama.utilerias.Reporte;
@@ -66,6 +67,8 @@ public class ReportController {
     @Autowired
     private ComisionService comisionService;
     @Autowired
+    private SucursalService sucursalService;
+    @Autowired
     private Rg90ExportService rg90ExportService;
     @Autowired
     private TipoComprobanteService tipoComprobanteService;
@@ -81,6 +84,8 @@ public class ReportController {
         model.addAttribute("series", serieService.listar());
         model.addAttribute("comisiones", comisionService.listar());
         model.addAttribute("tiposComprobante", tipoComprobanteService.listar());
+        model.addAttribute("sucursalesRg90", esRoot(getUserSession()) ? sucursalService.listar() : List.of(sucursal));
+        model.addAttribute("puedeExportarRg90Todas", esRoot(getUserSession()));
 
      List<ZonaDTO> zona = servicioZona.listar()
         .stream()
@@ -369,9 +374,11 @@ public class ReportController {
     public ResponseEntity<?> exportarRg90Ventas(
             @RequestParam("desde") String desde,
             @RequestParam("hasta") String hasta,
-            @RequestParam(name = "codigoTipoComprobante", defaultValue = "0") Integer codigoTipoComprobante) {
+            @RequestParam(name = "codigoTipoComprobante", defaultValue = "0") Integer codigoTipoComprobante,
+            @RequestParam(name = "codigoSucursal", required = false) Integer codigoSucursal) {
         try {
-            Rg90Archivo archivo = rg90ExportService.exportarVentas(getSucursalSession(),
+            int sucursalFiltro = resolverSucursalRg90(codigoSucursal);
+            Rg90Archivo archivo = rg90ExportService.exportarVentas(getSucursalSession(), sucursalFiltro,
                     LocalDate.parse(desde), LocalDate.parse(hasta), codigoTipoComprobante);
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType("text/csv; charset=UTF-8"))
@@ -408,5 +415,19 @@ public class ReportController {
 
     private Sucursal getSucursalSession() {
         return getUserSession().getSucursal();
+    }
+
+    private int resolverSucursalRg90(Integer codigoSucursal) {
+        if (esRoot(getUserSession())) {
+            return codigoSucursal == null ? getSucursalSession().getCodigoSucursal() : codigoSucursal;
+        }
+        return getSucursalSession().getCodigoSucursal();
+    }
+
+    private boolean esRoot(UsuarioSistema usuario) {
+        return usuario != null && usuario.getDetalleUsuarioSistema() != null
+                && usuario.getDetalleUsuarioSistema().stream()
+                        .anyMatch(detalle -> detalle.getRol() != null
+                        && "ROOT".equals(detalle.getRol().getNombre()));
     }
 }

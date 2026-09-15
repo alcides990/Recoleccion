@@ -41,10 +41,10 @@
                 <div class="col-md-6 col-xl-4">
                     <button class="reporte-opcion" type="button" data-bs-toggle="modal" data-bs-target="#rg90-ventas-modal"
                             data-bs-placement="top" title="Exportar ventas RG90">
-                        <span class="reporte-opcion-icon"><i class="fa-solid fa-file-zipper"></i></span>
+                        <span class="reporte-opcion-icon"><i class="fa-solid fa-file-csv"></i></span>
                         <span class="reporte-opcion-contenido">
                             <strong>Exportación RG90</strong>
-                            <small>Genera el ZIP mensual de ventas para Marangatu.</small>
+                            <small>Genera el CSV de ventas para Marangatu.</small>
                         </span>
                         <i class="fa-solid fa-chevron-right reporte-opcion-flecha" aria-hidden="true"></i>
                     </button>
@@ -182,6 +182,15 @@
                                         <option th:each="tipoComprobante : ${tiposComprobante}"
                                                 th:value="${tipoComprobante.codigoTipoComprobante}"
                                                 th:text="${tipoComprobante.nombreTipoComprobante}"></option>
+                                    </select>
+                                </div>
+                                <div class="col-sm-6">
+                                    <label class="form-label" for="rg90-sucursal">Sucursal</label>
+                                    <select class="form-select" id="rg90-sucursal" name="codigoSucursal">
+                                        <option th:if="${puedeExportarRg90Todas}" value="0">Todas</option>
+                                        <option th:each="sucursalItem : ${sucursalesRg90}"
+                                                th:value="${sucursalItem.codigoSucursal}"
+                                                th:text="${sucursalItem.nombreSucursal + ' - ' + sucursalItem.ciudad.nombreCiudad}"></option>
                                     </select>
                                 </div>
                             </div>

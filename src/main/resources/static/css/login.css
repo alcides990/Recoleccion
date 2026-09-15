@@ -161,11 +161,20 @@ body.login-page {
     transition: background-color .16s ease, transform .16s ease, box-shadow .16s ease;
 }
 
-.login-page .login-submit:hover,
-.login-page .login-submit:focus {
+.login-page .login-submit:hover {
     background: #565f67;
     color: #fff;
     box-shadow: 0 .35rem .75rem rgba(33, 37, 41, .2);
+    transform: translateY(-1px);
+}
+
+.login-page .login-submit:focus,
+.login-page .login-submit:focus-visible {
+    background: #565f67;
+    color: #fff;
+    outline: .18rem solid #f4c430;
+    outline-offset: .18rem;
+    box-shadow: 0 0 0 .22rem rgba(244, 196, 48, .25), 0 .35rem .75rem rgba(33, 37, 41, .2);
     transform: translateY(-1px);
 }
 

@@ -24,7 +24,7 @@ public class Rg90ExportService {
     }
 
     @Transactional
-    public Rg90Archivo exportarVentas(Sucursal sucursal, LocalDate desde, LocalDate hasta,
+    public Rg90Archivo exportarVentas(Sucursal sucursal, Integer codigoSucursal, LocalDate desde, LocalDate hasta,
             Integer codigoTipoComprobante) {
         if (sucursal == null || sucursal.getEmpresa() == null || sucursal.getEmpresa().getRuc() == null) {
             throw new IllegalArgumentException("La sucursal no tiene empresa/RUC configurado.");
@@ -37,7 +37,8 @@ public class Rg90ExportService {
             throw new IllegalArgumentException("El RUC de la empresa no es válido.");
         }
         Integer tipoComprobante = codigoTipoComprobante == null ? 0 : codigoTipoComprobante;
-        List<Rg90VentaFila> filas = comprobantes.ventasRg90(sucursal.getCodigoSucursal(), desde, hasta, tipoComprobante)
+        Integer sucursalFiltro = codigoSucursal == null ? sucursal.getCodigoSucursal() : codigoSucursal;
+        List<Rg90VentaFila> filas = comprobantes.ventasRg90(sucursalFiltro, desde, hasta, tipoComprobante)
                 .stream()
                 .map(this::filaVenta)
                 .toList();
@@ -207,7 +208,8 @@ public class Rg90ExportService {
 
     private boolean sinDocumentoValido(String tipoDocumento, String numeroDocumento) {
         String documento = soloAlfanumerico(numeroDocumento);
-        if (documento.isBlank() || documento.equalsIgnoreCase("X") || documento.equalsIgnoreCase("SN")) {
+        if (documento.isBlank() || documento.equalsIgnoreCase("X") || documento.equalsIgnoreCase("SN")
+                || documento.matches("0+")) {
             return true;
         }
         String tipo = normalizar(tipoDocumento);
