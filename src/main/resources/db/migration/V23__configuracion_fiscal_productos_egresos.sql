@@ -1,0 +1,3 @@
+-- Migracion reservada para la configuracion fiscal de productos/servicios de egresos.
+-- El cambio funcional fue revertido, pero se conserva la version para mantener
+-- consistente el historial de Flyway en bases donde V23 ya fue registrada.
