@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestMethod;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -36,14 +37,14 @@ public class SeguimientoMovilController {
                 codigoSucursalSesion()));
     }
 
-    @GetMapping("/activo")
+    @RequestMapping(value = "/activo", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<Map<String, Object>> activo(@RequestParam String idDispositivo) {
         return ResponseEntity.ok(recorridoCobradorService.recorridoActivoDispositivo(
                 idDispositivo,
                 codigoSucursalSesion()));
     }
 
-    @GetMapping("/permanencias/estado")
+    @RequestMapping(value = "/permanencias/estado", method = {RequestMethod.GET, RequestMethod.POST})
     public ResponseEntity<Map<String,Object>> estadoPermanencias(@RequestParam String idDispositivo){
         return ResponseEntity.ok(recorridoCobradorService.estadoPermanenciasDispositivo(
                 idDispositivo,codigoSucursalSesion()));

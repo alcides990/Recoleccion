@@ -21,7 +21,8 @@
                 <div class="col-sm-3"><label class="form-label" for="desdeEgreso">Desde</label><input id="desdeEgreso" class="form-control" type="text" placeholder="Desde" autocomplete="off" required></div>
                 <div class="col-sm-3"><label class="form-label" for="hastaEgreso">Hasta</label><input id="hastaEgreso" class="form-control" type="text" placeholder="Hasta" autocomplete="off" required></div>
                 <div class="col-sm-3"><label class="form-label" for="categoriaFiltroEgreso">Categoría</label><select id="categoriaFiltroEgreso" class="form-select"><option value="">Todas</option></select></div>
-                <div class="col-sm-3 d-flex gap-2"><button class="btn btn-primario">Filtrar</button></div>
+                <div class="col-sm-3"><label class="form-label" for="formatoReporteEgreso">Reporte</label><select id="formatoReporteEgreso" class="form-select"><option value="RESUMIDO">Resumido</option><option value="DETALLADO">Detallado</option><option value="POR_PRODUCTO">Agrupado por producto/servicio</option></select></div>
+                <div class="col-12 d-flex gap-2"><button class="btn btn-primario">Filtrar</button><button id="imprimirReporteEgreso" type="button" class="btn btn-outline-secondary"><i class="fa-solid fa-file-pdf"></i> Reporte</button></div>
             </form>
             <div class="table-responsive"><table id="tablaEgresos" class="table table-striped table-hover w-100"><thead class="bg-color"><tr><th>Id</th><th>Tipo Gasto</th><th>Fecha</th><th>Proveedor</th><th>Monto</th><th>Estado</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
             <p class="text-end fw-bold mb-0">Total vigente: <span id="totalPeriodo">0</span></p>

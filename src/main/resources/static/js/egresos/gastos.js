@@ -39,6 +39,18 @@ export function iniciarGastos() {
     }
 
     $('#filtroEgresos').on('submit', evento => { evento.preventDefault(); cargar(); });
+    $('#imprimirReporteEgreso').on('click', () => {
+        try {
+            const rango = leerRango();
+            const categoriaId = $('#categoriaFiltroEgreso').val();
+            const formato = $('#formatoReporteEgreso').val() || 'RESUMIDO';
+            if (categoriaId) rango.categoriaId = categoriaId;
+            rango.formato = formato;
+            window.open('/egresos/reporte?' + new URLSearchParams(rango), '_blank', 'noopener');
+        } catch (error) {
+            mostrarError(error);
+        }
+    });
     $('#tablaEgresos').on('click', '.anular', async function () {
         const id = $(this).data('id');
         if (!await confirmar('Anular gasto', '¿Anular el gasto #' + id + '? Quedará registrado como anulado.')) return;

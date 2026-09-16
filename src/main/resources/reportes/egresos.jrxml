@@ -3,6 +3,39 @@
 <style name="base" isDefault="true" fontName="DejaVu Sans" fontSize="9"/>
 <parameter name="periodo" class="java.lang.String"/>
 <parameter name="sucursal" class="java.lang.String"/>
+<parameter name="codigoSucursal" class="java.lang.Integer"/>
+<parameter name="desde" class="java.sql.Date"/>
+<parameter name="hasta" class="java.sql.Date"/>
+<parameter name="categoriaId" class="java.lang.Long"/>
+<queryString language="SQL"><![CDATA[
+SELECT e.id,
+       e.fecha,
+       t.nombre AS tipo,
+       p.nombre AS proveedor,
+       e.comprobante,
+       e.total
+  FROM egresos e
+  JOIN egreso_catalogos t
+    ON t.id = e.tipo_id AND t.codigo_sucursal = e.codigo_sucursal
+  JOIN egreso_catalogos p
+    ON p.id = e.proveedor_id AND p.codigo_sucursal = e.codigo_sucursal
+ WHERE e.codigo_sucursal = $P{codigoSucursal}
+   AND e.fecha BETWEEN $P{desde} AND $P{hasta}
+   AND e.anulado = FALSE
+   AND (
+       $P{categoriaId} IS NULL
+       OR EXISTS (
+          SELECT 1
+            FROM egreso_detalles d
+            JOIN egreso_catalogos prod
+              ON prod.id = d.producto_id AND prod.codigo_sucursal = d.codigo_sucursal
+           WHERE d.egreso_id = e.id
+             AND d.codigo_sucursal = e.codigo_sucursal
+             AND prod.categoria_id = $P{categoriaId}
+       )
+   )
+ ORDER BY e.fecha DESC, e.id DESC
+]]></queryString>
 <field name="fecha" class="java.util.Date"/>
 <field name="tipo" class="java.lang.String"/>
 <field name="proveedor" class="java.lang.String"/>

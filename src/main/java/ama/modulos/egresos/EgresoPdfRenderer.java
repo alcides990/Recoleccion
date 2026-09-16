@@ -1,51 +1,68 @@
 package ama.modulos.egresos;
 
 import java.io.IOException;
+import java.sql.Date;
+import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
-import java.util.List;
-import java.util.Map;
-import java.math.BigDecimal;
+import javax.sql.DataSource;
 import net.sf.jasperreports.engine.JRException;
-import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.JasperExportManager;
 import net.sf.jasperreports.engine.JasperFillManager;
+import net.sf.jasperreports.engine.JasperPrint;
+import net.sf.jasperreports.engine.JasperReport;
+import net.sf.jasperreports.engine.util.JRLoader;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 
 @Component
 public class EgresoPdfRenderer {
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
+    private final DataSource dataSource;
 
-    public byte[] generar(List<EgresoDto> filas, String sucursal, LocalDate desde, LocalDate hasta)
-            throws JRException, IOException {
-        // Jasper agrega parámetros internos; el mapa debe ser mutable.
+    public EgresoPdfRenderer(DataSource dataSource) {
+        this.dataSource = dataSource;
+    }
+
+    public byte[] generar(TipoReporteEgreso formato, int codigoSucursal, String sucursal, LocalDate desde,
+            LocalDate hasta, Long categoriaId) throws JRException, IOException {
+        String recurso = switch (formato) {
+            case DETALLADO -> "reportes/egresos-detallado.jasper";
+            case POR_PRODUCTO -> "reportes/egresos-productos.jasper";
+            default -> "reportes/egresos.jasper";
+        };
+        String titulo = switch (formato) {
+            case DETALLADO -> "Reporte detallado de egresos";
+            case POR_PRODUCTO -> "Egresos agrupados por producto/servicio";
+            default -> "Reporte de egresos";
+        };
+        return generar(recurso, codigoSucursal, sucursal, desde, hasta, categoriaId, titulo);
+    }
+
+    private byte[] generar(String recurso, int codigoSucursal, String sucursal, LocalDate desde, LocalDate hasta,
+            Long categoriaId, String titulo) throws JRException, IOException {
         var parametros = new HashMap<String, Object>();
+        parametros.put("codigoSucursal", codigoSucursal);
+        parametros.put("desde", Date.valueOf(desde));
+        parametros.put("hasta", Date.valueOf(hasta));
+        parametros.put("categoriaId", categoriaId);
         parametros.put("periodo", desde.format(FECHA) + " al " + hasta.format(FECHA));
         parametros.put("sucursal", sucursal);
-        try (var fuente = new ClassPathResource("reportes/egresos.jrxml").getInputStream()) {
-            var reporte = JasperCompileManager.compileReport(fuente);
-            var impresion = JasperFillManager.fillReport(reporte, parametros, new EgresoReporteDatos(filas));
+        parametros.put("titulo", titulo);
+        try (var fuente = new ClassPathResource(recurso).getInputStream()) {
+            var reporte = (JasperReport) JRLoader.loadObject(fuente);
+            JasperPrint impresion;
+            try (var conexion = dataSource.getConnection()) {
+                impresion = JasperFillManager.fillReport(reporte, parametros, conexion);
+            } catch (SQLException ex) {
+                throw new JRException("No se pudo abrir la conexión para el reporte de egresos.", ex);
+            }
+            if (impresion.getPages().isEmpty()) {
+                throw new EgresoException(EgresoException.Motivo.SIN_DATOS,
+                        "No hay egresos vigentes en el período seleccionado.");
+            }
             return JasperExportManager.exportReportToPdf(impresion);
         }
-    }
-
-    public byte[] generarDetallado(List<EgresoDto> gastos, String sucursal, LocalDate desde, LocalDate hasta) throws JRException, IOException {
-        var filas = gastos.stream().flatMap(g -> g.detalles().stream().map(l -> Map.<String,Object>of("id", g.id(), "fecha", java.sql.Date.valueOf(g.fecha()), "tipo", g.tipo(), "proveedor", g.proveedor(), "producto", l.producto(), "cantidad", l.cantidad(), "precio", l.precio(), "subtotal", l.cantidad().multiply(l.precio())))).toList();
-        return generar("reportes/egresos-detallado.jrxml", filas, sucursal, desde, hasta, "Reporte detallado de egresos");
-    }
-
-    public byte[] generarPorProducto(List<EgresoDto> gastos, String sucursal, LocalDate desde, LocalDate hasta) throws JRException, IOException {
-        var acumulado = new java.util.TreeMap<String, BigDecimal[]>();
-        gastos.forEach(g -> g.detalles().forEach(l -> acumulado.computeIfAbsent(l.producto(), x -> new BigDecimal[]{BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO})[0] = acumulado.get(l.producto())[0].add(l.cantidad())));
-        gastos.forEach(g -> g.detalles().forEach(l -> { var a = acumulado.get(l.producto()); a[1] = l.precio(); a[2] = a[2].add(l.cantidad().multiply(l.precio())); }));
-        var filas = acumulado.entrySet().stream().map(e -> Map.<String,Object>of("producto", e.getKey(), "cantidad", e.getValue()[0], "precio", e.getValue()[1], "subtotal", e.getValue()[2])).toList();
-        return generar("reportes/egresos-productos.jrxml", filas, sucursal, desde, hasta, "Egresos agrupados por producto/servicio");
-    }
-
-    private byte[] generar(String recurso, List<Map<String, Object>> filas, String sucursal, LocalDate desde, LocalDate hasta, String titulo) throws JRException, IOException {
-        var parametros = new HashMap<String, Object>(); parametros.put("periodo", desde.format(FECHA) + " al " + hasta.format(FECHA)); parametros.put("sucursal", sucursal); parametros.put("titulo", titulo);
-        try (var fuente = new ClassPathResource(recurso).getInputStream()) { return JasperExportManager.exportReportToPdf(JasperFillManager.fillReport(JasperCompileManager.compileReport(fuente), parametros, new MapaReporteDatos(filas))); }
     }
 }

@@ -4,6 +4,8 @@ import ama.dominio.UsuarioSistema;
 import ama.servicio.CobradorService;
 import ama.servicio.RecorridoCobradorService;
 import jakarta.servlet.http.HttpSession;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -97,6 +99,32 @@ public class RecorridoCobradorController {
         return recorridoService.listarPuntos(codigoRecorrido, codigoSucursal());
     }
 
+    @PostMapping("/{codigoRecorrido}/puntos")
+    @ResponseBody
+    public ResponseEntity<?> registrarPunto(@PathVariable Long codigoRecorrido,
+            @RequestBody PuntoRecorridoSolicitud solicitud) {
+        if (solicitud == null) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "mensaje", "No se recibieron datos GPS"));
+        }
+        try {
+            boolean registrado = recorridoService.registrarPunto(
+                    codigoRecorrido,
+                    solicitud.idSincronizacion(),
+                    solicitud.latitud(),
+                    solicitud.longitud(),
+                    solicitud.precisionMetros(),
+                    solicitud.velocidadMetrosSegundo(),
+                    solicitud.rumboGrados(),
+                    solicitud.fechaDispositivo(),
+                    codigoSucursal(),
+                    "APP");
+            return ResponseEntity.ok(Map.of("registrado", registrado));
+        } catch (IllegalArgumentException | IllegalStateException e) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", e.getMessage()));
+        }
+    }
+
     @GetMapping("/{codigoRecorrido}/puntos-pagina") @ResponseBody
     public Map<String,Object> puntosPagina(@PathVariable Long codigoRecorrido,@RequestParam(defaultValue="0") int pagina,@RequestParam(defaultValue="100") int tamano){return recorridoService.listarPuntosPagina(codigoRecorrido,codigoSucursal(),pagina,tamano);}
     @GetMapping("/{codigoRecorrido}/trazo") @ResponseBody
@@ -161,4 +189,8 @@ public class RecorridoCobradorController {
     public record CrearRecorridoSolicitud(Integer codigoCobrador, String observacion) {}
     public record AsignarDispositivoSolicitud(Integer codigoCobrador) {}
     public record EstadoDispositivoSolicitud(Boolean activo) {}
+    public record PuntoRecorridoSolicitud(String idSincronizacion,
+            BigDecimal latitud, BigDecimal longitud, BigDecimal precisionMetros,
+            BigDecimal velocidadMetrosSegundo, BigDecimal rumboGrados,
+            LocalDateTime fechaDispositivo) {}
 }

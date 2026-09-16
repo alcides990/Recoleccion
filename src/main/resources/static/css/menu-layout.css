@@ -32,6 +32,9 @@
 
 @media (max-width: 1020px) {
     body:has(> .menu_aside) > header {
+        position: sticky;
+        top: 0;
+        z-index: 1050;
         min-height: 3.25rem;
         background: var(--btn-color);
     }
@@ -39,20 +42,34 @@
     body:has(> .menu_aside) > .menu_aside,
     body:has(> .menu_aside) > .menu_aside:hover,
     body:has(> .menu_aside) > .menu_aside.active {
-        position: relative;
-        inset: auto;
-        width: 100%;
+        position: fixed;
+        top: 3.25rem;
+        right: auto;
+        bottom: auto;
+        left: 0;
+        z-index: 1040;
+        width: min(22rem, calc(100vw - 1rem));
         min-width: 0;
         height: auto;
-        max-height: 65vh;
-        max-height: 65dvh;
+        max-height: calc(100vh - 3.25rem);
+        max-height: calc(100dvh - 3.25rem);
         margin: 0;
-        padding: .55rem .75rem;
+        padding: .85rem .75rem .55rem;
         overflow-y: auto;
+        transform: translateX(-105%);
+        transition: transform .2s ease, box-shadow .2s ease;
     }
 
-    body:has(> .menu_aside) > .menu_aside { display: none; }
-    body:has(> .menu_aside) > .menu_aside.active { display: block; }
+    body:has(> .menu_aside) > .menu_aside {
+        display: block;
+        pointer-events: none;
+    }
+
+    body:has(> .menu_aside) > .menu_aside.active {
+        pointer-events: auto;
+        transform: translateX(0);
+        box-shadow: .55rem 0 1.5rem rgba(33, 37, 41, .32);
+    }
 
     body:has(> .menu_aside) > :is(main, .container, .container-fluid) {
         margin-left: .5rem !important;
@@ -73,6 +90,23 @@
 
     #menu-toggle { display: block; }
     #menu-toggle .barra { background-color: #fff; }
+
+    #menu-toggle.active {
+        position: fixed;
+        top: 0;
+        left: 0;
+        z-index: 1051;
+        width: min(22rem, calc(100vw - 1rem));
+        height: 3.25rem;
+        margin-left: 0;
+        padding-left: 1rem;
+        background: var(--btn-color);
+        text-align: left;
+    }
+
+    #menu-toggle.active .barra {
+        width: 2.15rem;
+    }
 }
 
 @media print {
