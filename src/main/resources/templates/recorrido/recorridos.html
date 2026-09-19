@@ -13,8 +13,8 @@
             <header class="recorrido-encabezado">
                 <div>
                     <span>Geolocalización operativa</span>
-                    <h3>Recorridos de cobradores</h3>
-                    <p>Registre, inicie, supervise y finalice los recorridos de la sucursal.</p>
+                    <h3>Recorridos y permanencias de cobradores</h3>
+                    <p>Asocie dispositivos, supervise recorridos y consulte permanencias de 20 minutos o más.</p>
                 </div>
                 <i class="fa-solid fa-route"></i>
             </header>
@@ -90,6 +90,7 @@
                                 <span><small>Distancia</small><strong id="recorridoDistancia">0 km</strong></span>
                                 <span><small>Duración registrada</small><strong id="recorridoDuracion">—</strong></span>
                                 <span><small>Permanencias</small><strong id="recorridoCantidadPermanencias">0</strong></span>
+                                <span><small>Permanencia total</small><strong id="recorridoPermanenciaTotal">0 min</strong></span>
                             </div>
                             <button id="actualizarMapaRecorrido" type="button" class="btn btn-outline-primary btn-sm">
                                 <i class="fa-solid fa-rotate"></i> Actualizar mapa
@@ -136,6 +137,6 @@
         <footer th:replace="~{layout/layout :: footer}"></footer>
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
                 integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-        <script src="/js/recorridos/recorridos.js?v=20260904-4"></script>
+        <script src="/js/recorridos/recorridos.js?v=20260914-1"></script>
     </body>
 </html>

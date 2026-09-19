@@ -99,10 +99,20 @@ $(function () {
         bootstrap.Modal.getOrCreateInstance(document.getElementById('detalleAuditoriaEntidadModal')).show();
     };
 
+    const fechas = $('#fDesdeAuditoria, #fHastaAuditoria');
+    fechas.on('change', function () {
+        const desde = $('#fDesdeAuditoria').val();
+        const hasta = $('#fHastaAuditoria').val();
+        const invalido = desde && hasta && desde > hasta;
+        this.setCustomValidity(invalido ? 'La fecha desde no puede ser posterior a la fecha hasta.' : '');
+        fechas.each(function () { this.setCustomValidity(invalido ? 'La fecha desde no puede ser posterior a la fecha hasta.' : ''); });
+        $('#filtrarAuditoria, #filtrarAuditoriaEntidades').prop('disabled', !!invalido);
+        if (invalido) this.reportValidity();
+    });
     const tabla = $('#tablaAuditoriaEntidades').DataTable({
         processing: true, serverSide: true, searchDelay: 300, pageLength: 10, order: [[0, 'desc']],
         ajax: {url: '/auditoria-entidades/tabla', type: 'POST', headers: {'X-CSRF-TOKEN': $('#token').val()},
-            data: d => { d._csrf = $('#token').val(); d.entidad = $('#fEntidadAuditoria').val(); d.accion = $('#fAccionEntidadAuditoria').val(); d.identificador = $('#fIdentificadorAuditoria').val(); }},
+            data: d => { d.desde = $('#fDesdeAuditoria').val(); d.hasta = $('#fHastaAuditoria').val(); d._csrf = $('#token').val(); d.entidad = $('#fEntidadAuditoria').val(); d.accion = $('#fAccionEntidadAuditoria').val(); d.identificador = $('#fIdentificadorAuditoria').val(); }},
         columns: [{data:'fecha', render:function(valor, tipo){return tipo === 'display' || tipo === 'filter' ? fechaLegible(valor) : valor;}},{data:'entidad', render:function(valor, tipo){return tipo === 'display' && valor === 'USUARIO_SISTEMA' ? 'USUARIO DEL SISTEMA' : valor;}},{data:'accion'},{data:'identificador'},{data:'usuario'},
             {data:null,orderable:false,searchable:false,render:function(_,tipo,fila){if(tipo!=='display')return '';
                 return '<button type="button" class="btn btn-sm btn-outline-primary ver-cambios-auditoria" data-codigo="' +
@@ -118,5 +128,5 @@ $(function () {
     $('#fIdentificadorAuditoria').on('keydown', function (evento) {
         if (evento.key === 'Enter') { evento.preventDefault(); tabla.ajax.reload(); }
     });
-    $('#limpiarAuditoriaEntidades').on('click',()=>{$('#fEntidadAuditoria,#fAccionEntidadAuditoria,#fIdentificadorAuditoria').val('');tabla.search('').ajax.reload();});
+    $('#limpiarAuditoriaEntidades').on('click',()=>{$('#fEntidadAuditoria,#fAccionEntidadAuditoria,#fIdentificadorAuditoria').val('');fechas.val('').trigger('change');tabla.search('').ajax.reload();});
 });

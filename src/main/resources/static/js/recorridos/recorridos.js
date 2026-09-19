@@ -306,6 +306,10 @@ $(function () {
                     && Number.isFinite(Number(p.longitud)));
         $('#recorridoSinPuntos').toggleClass('d-none', validos.length > 0);
         $('#recorridoCantidadPermanencias').text((permanencias || []).length);
+        const permanenciaTotalSegundos = (permanencias || []).reduce((total, item) =>
+            total + (Number(item.segundos) || 0), 0);
+        $('#recorridoPermanenciaTotal').text(permanenciaTotalSegundos > 0
+                ? formatoDuracion(permanenciaTotalSegundos) : '0 min');
         if (!detalleRecorridoVisible) return;
         if (!asegurarMapaRecorrido()) return;
 
@@ -401,7 +405,7 @@ $(function () {
                     + encodeURIComponent(item.latitud + ',' + item.longitud)
                     + '" title="Abrir en Google Maps"><i class="fa-solid fa-map-location-dot"></i></a></td></tr>';
         }).join('') : '<tr><td colspan="6" class="text-center text-muted py-3">'
-                + 'No se detectaron permanencias de al menos un minuto dentro de un radio de 35 metros.</td></tr>');
+                + 'No se detectaron permanencias de al menos 20 minutos dentro de un radio de 35 metros.</td></tr>');
     }
 
     async function actualizarDetalleGeografico() {
@@ -434,6 +438,7 @@ $(function () {
         $('#recorridoDistancia').text('0 m');
         $('#recorridoDuracion').text('—');
         $('#recorridoCantidadPermanencias').text('0');
+        $('#recorridoPermanenciaTotal').text('0 min');
         $('#recorridoSinPuntos').removeClass('d-none');
         if (mapaRecorrido) {
             capaTrazoRecorrido.clearLayers();
