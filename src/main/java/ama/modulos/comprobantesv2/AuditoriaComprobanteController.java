@@ -85,7 +85,10 @@ public class AuditoriaComprobanteController {
             @RequestParam(required = false) Integer numero,
             @RequestParam(required = false) String accion,
             @RequestParam(required = false) String establecimiento,
-            @RequestParam(required = false) String puntoExpedicion) {
+            @RequestParam(required = false) String puntoExpedicion,
+            @RequestParam(required = false) String desde,
+            @RequestParam(required = false) String hasta) {
+        var rango = ama.utilerias.RangoFechaAuditoria.parsear(desde, hasta);
         UsuarioSistema usuarioSesion = (UsuarioSistema) session.getAttribute("usuarioSistema");
         if (usuarioSesion == null || usuarioSesion.getSucursal() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -99,6 +102,8 @@ public class AuditoriaComprobanteController {
         Integer sucursal = usuarioSesion.getSucursal().getCodigoSucursal();
         FiltroSql filtro = filtro(sucursal, numero, accionNormalizada, establecimiento,
                 puntoExpedicion, busqueda);
+        List<Object> parametrosFiltro = new ArrayList<>(filtro.parametros());
+        filtro = new FiltroSql(filtro.sql() + rango.agregarCondiciones(parametrosFiltro), parametrosFiltro);
         long total = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM auditoria_comprobantes WHERE codigo_sucursal = ?",
                 Long.class, sucursal);

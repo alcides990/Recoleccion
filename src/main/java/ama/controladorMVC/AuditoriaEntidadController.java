@@ -54,7 +54,10 @@ public class AuditoriaEntidadController {
             @RequestParam(defaultValue = "") String accion,
             @RequestParam(defaultValue = "") String identificador,
             @RequestParam(name = "order[0][column]", defaultValue = "0") int columna,
-            @RequestParam(name = "order[0][dir]", defaultValue = "desc") String direccion) {
+            @RequestParam(name = "order[0][dir]", defaultValue = "desc") String direccion,
+            @RequestParam(required = false) String desde,
+            @RequestParam(required = false) String hasta) {
+        var rango = ama.utilerias.RangoFechaAuditoria.parsear(desde, hasta);
         String entidadFiltro = normalizar(entidad, ENTIDADES);
         String accionFiltro = normalizar(accion, ACCIONES);
         String identificadorFiltro = identificador == null ? "" : identificador.trim();
@@ -82,6 +85,9 @@ public class AuditoriaEntidadController {
         Object[] parametros = {sucursal, entidadFiltro, entidadFiltro,
             accionFiltro, accionFiltro, identificadorFiltro, identificadorFiltro,
             filtro, like, like, like, like};
+        List<Object> parametrosFiltro = new java.util.ArrayList<>(java.util.Arrays.asList(parametros));
+        condiciones += rango.agregarCondiciones(parametrosFiltro);
+        parametros = parametrosFiltro.toArray();
         Long filtrado = jdbc.queryForObject("SELECT COUNT(*) " + condiciones, Long.class, parametros);
         String sql = """
             SELECT a.codigo_auditoria, a.fecha_evento, a.entidad, a.accion,

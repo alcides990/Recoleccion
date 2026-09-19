@@ -321,6 +321,7 @@ public class ReportController {
             }
             nombre = "Seguimiento de cobranza - " + nombreCobrador;
             ruta = "reportes/seguimientoCobrador.jrxml";
+            parametro.put("codigoSucursal", getSucursalSession().getCodigoSucursal());
             parametro.put("codigoCobrador", codigoCobrador);
             parametro.put("codigoSerie", codigoSerie);
             parametro.put("cobrador", nombreCobrador);

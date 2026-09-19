@@ -419,7 +419,7 @@ public class RecorridoCobradorService {
             PuntoGps ultimo = puntos.get(Math.max(indice, siguiente - 1));
             long segundos = Duration.between(inicial.fecha(), ultimo.fecha()).getSeconds();
             int muestras = siguiente - indice;
-            if (muestras >= 2 && segundos >= 60) {
+            if (muestras >= 2 && segundos >= PERMANENCIA_MINIMA_SEGUNDOS) {
                 double latitud = sumaLatitud / muestras;
                 double longitud = sumaLongitud / muestras;
                 LugarCercano cercano = lugarMasCercano(latitud, longitud, lugares);

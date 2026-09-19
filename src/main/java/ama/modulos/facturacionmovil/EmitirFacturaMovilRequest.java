@@ -1,5 +1,6 @@
 package ama.modulos.facturacionmovil;
 
+import java.time.LocalDate;
 import java.util.List;
 import lombok.Data;
 
@@ -18,6 +19,7 @@ public class EmitirFacturaMovilRequest {
     private Integer codigoMetodoPago;
     private Integer cantidadPago;
     private Double recargo;
+    private LocalDate fechaComprobante;
     private List<PagoMovilRequest> pagos;
 
     @Data

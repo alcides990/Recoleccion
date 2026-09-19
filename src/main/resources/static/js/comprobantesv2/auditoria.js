@@ -72,6 +72,16 @@ $(function () {
                 : valor;
     };
 
+    const fechas = $('#fDesdeAuditoria, #fHastaAuditoria');
+    fechas.on('change', function () {
+        const desde = $('#fDesdeAuditoria').val();
+        const hasta = $('#fHastaAuditoria').val();
+        const invalido = desde && hasta && desde > hasta;
+        this.setCustomValidity(invalido ? 'La fecha desde no puede ser posterior a la fecha hasta.' : '');
+        fechas.each(function () { this.setCustomValidity(invalido ? 'La fecha desde no puede ser posterior a la fecha hasta.' : ''); });
+        $('#filtrarAuditoria, #filtrarAuditoriaEntidades').prop('disabled', !!invalido);
+        if (invalido) this.reportValidity();
+    });
     const tabla = $('#tablaAuditoriaComprobantes').DataTable({
         processing: true,
         serverSide: true,
@@ -89,6 +99,8 @@ $(function () {
             headers: {'X-CSRF-TOKEN': token},
             data: function (datos) {
                 datos._csrf = token;
+                datos.desde = $('#fDesdeAuditoria').val();
+                datos.hasta = $('#fHastaAuditoria').val();
                 datos.numero = $('#fNumeroAuditoria').val();
                 datos.accion = $('#fAccionAuditoria').val();
                 datos.establecimiento = $('#fEstablecimientoAuditoria').val();
@@ -126,6 +138,7 @@ $(function () {
         $('#fAccionAuditoria').val('');
         $('#fEstablecimientoAuditoria').val('');
         $('#fPuntoExpedicionAuditoria').val('');
+        fechas.val('').trigger('change');
         tabla.search('').draw();
     });
     $('#tablaAuditoriaComprobantes').on('click', '.ver-comparacion-auditoria', function () {

@@ -19,6 +19,24 @@
 
             <div id="mensajeComprobantesV2" aria-live="polite"></div>
 
+            <section sec:authorize="hasAuthority('ROOT')" class="sifen-integracion-panel my-3" aria-labelledby="tituloIntegracionSifen">
+                <div>
+                    <span class="sifen-integracion-icon"><i class="fa-solid fa-file-invoice"></i></span>
+                    <div>
+                        <h4 id="tituloIntegracionSifen">Integración SIFEN API</h4>
+                        <p>Envíe un comprobante a la API independiente desde la acción <strong>SIFEN</strong> de cada fila.</p>
+                    </div>
+                </div>
+                <div class="sifen-integracion-acciones">
+                    <button id="probarConexionSifen" type="button" class="btn btn-outline-primary">
+                        <i class="fa-solid fa-plug-circle-check"></i> Probar conexión
+                    </button>
+                    <a th:href="@{/factura-electronica/api/panel}" target="_blank" rel="noopener" class="btn btn-primary">
+                        <i class="fa-solid fa-arrow-up-right-from-square"></i> Abrir panel SIFEN
+                    </a>
+                </div>
+            </section>
+
             <section class="v2-filtros row g-2 my-2">
                 <div class="col-md-2"><label class="v2-filter-label" for="fNumero">Comprobante</label><input id="fNumero" class="form-control" inputmode="numeric" placeholder="Nro. comprobante"></div>
                 <div class="col-md-2"><label class="v2-filter-label" for="fCuenta">Cuenta corriente</label><input id="fCuenta" class="form-control" placeholder="Cuenta corriente"></div>

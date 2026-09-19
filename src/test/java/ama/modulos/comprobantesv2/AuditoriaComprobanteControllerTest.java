@@ -36,7 +36,7 @@ class AuditoriaComprobanteControllerTest {
                 new AuditoriaComprobanteController(jdbc, session);
 
         var respuesta = controlador.tabla(7, 0, 10, "prueba", 0, "desc", null, "",
-                null, null);
+                null, null, null, null);
 
         assertTrue(respuesta.getStatusCode().is2xxSuccessful());
         assertNotNull(respuesta.getBody());
@@ -44,7 +44,7 @@ class AuditoriaComprobanteControllerTest {
                 <= respuesta.getBody().getRecordsTotal());
 
         var respuestaFiscal = controlador.tabla(8, 0, 10, null, 0, "desc", null, "",
-                "4", "1");
+                "4", "1", null, null);
         assertTrue(respuestaFiscal.getStatusCode().is2xxSuccessful());
         assertNotNull(respuestaFiscal.getBody());
     }

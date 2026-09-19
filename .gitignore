@@ -41,6 +41,7 @@ build/
 /tmp/
 /classpath.txt
 /nbactions.tmp
+/tmp/
 /*.apk
 /*.sql
 /DataSqlImport/
