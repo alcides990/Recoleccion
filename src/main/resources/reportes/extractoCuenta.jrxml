@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Created with Jaspersoft Studio version 6.20.0.final using JasperReports Library version 6.20.0-2bc7ab61c56f459e8176eb05c7705e145cd400ad  -->
+<!-- Created with Jaspersoft Studio version 6.20.6.final using JasperReports Library version 6.20.6-5c96b6aa8a39ac1dc6b6bea4b81168e16dd39231  -->
 <jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="report name" pageWidth="595" pageHeight="842" columnWidth="535" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" uuid="57262d1e-e812-4f4b-871d-0bbe27f42a11">
 	<property name="ireport.zoom" value="1.0"/>
 	<property name="ireport.x" value="0"/>
@@ -91,7 +91,9 @@ ORDER BY c.fecha_pago DESC, c.fecha_emision DESC, c.numero_comprobante DESC]]>
 	<variable name="CantidadMes_1" class="java.lang.Integer" calculation="Sum">
 		<variableExpression><![CDATA[$F{cantidad_pago}]]></variableExpression>
 	</variable>
-	<variable name="totalconrecargo" class="java.lang.String" calculation="Sum"/>
+	<variable name="totalconrecargo" class="java.lang.Double">
+		<variableExpression><![CDATA[$F{tarifa}*$F{cantidad_deuda}+$F{recargo}]]></variableExpression>
+	</variable>
 	<background>
 		<band splitType="Stretch"/>
 	</background>
@@ -202,43 +204,48 @@ ORDER BY c.fecha_pago DESC, c.fecha_emision DESC, c.numero_comprobante DESC]]>
 		</band>
 	</pageHeader>
 	<columnHeader>
-		<band height="27" splitType="Stretch">
+		<band height="16" splitType="Stretch">
+			<rectangle>
+				<reportElement mode="Opaque" x="0" y="-1" width="555" height="16" backcolor="#D4CFCF" uuid="25c40ee0-9cfc-47a7-a51b-d3d6a0e1d940"/>
+			</rectangle>
 			<staticText>
-				<reportElement x="0" y="2" width="100" height="20" uuid="d2005c41-bd99-4cb5-b595-8781314feb62"/>
+				<reportElement x="0" y="1" width="100" height="14" uuid="d2005c41-bd99-4cb5-b595-8781314feb62">
+					<property name="com.jaspersoft.studio.unit.height" value="px"/>
+				</reportElement>
 				<textElement>
 					<font fontName="SansSerif"/>
 				</textElement>
 				<text><![CDATA[Fact. Nro.]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="103" y="2" width="87" height="20" uuid="72b3d55f-ab16-417f-89bb-6fc903e99ca9"/>
+				<reportElement x="103" y="1" width="87" height="14" uuid="72b3d55f-ab16-417f-89bb-6fc903e99ca9"/>
 				<textElement>
 					<font fontName="SansSerif"/>
 				</textElement>
 				<text><![CDATA[Fecha de Pago]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="340" y="1" width="64" height="20" uuid="737cdeef-2182-4a03-9ff8-e192a5774724"/>
+				<reportElement x="340" y="1" width="64" height="14" uuid="737cdeef-2182-4a03-9ff8-e192a5774724"/>
 				<textElement textAlignment="Center">
 					<font fontName="SansSerif"/>
 				</textElement>
 				<text><![CDATA[cant. Pago]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="450" y="1" width="82" height="20" uuid="5f92ddb2-bdbf-476b-a900-4d563031cfb0"/>
+				<reportElement x="450" y="1" width="82" height="14" uuid="5f92ddb2-bdbf-476b-a900-4d563031cfb0"/>
 				<textElement textAlignment="Center">
 					<font fontName="SansSerif"/>
 				</textElement>
 				<text><![CDATA[Importe]]></text>
 			</staticText>
 			<line>
-				<reportElement x="0" y="22" width="555" height="1" uuid="c258860e-99dc-4c38-80dc-c1cc1f51c511"/>
+				<reportElement x="0" y="15" width="555" height="1" uuid="c258860e-99dc-4c38-80dc-c1cc1f51c511"/>
 			</line>
 			<line>
 				<reportElement x="0" y="-1" width="555" height="1" uuid="bb873e9a-e839-4e02-9f2e-e7c070f8c66d"/>
 			</line>
 			<staticText>
-				<reportElement x="190" y="0" width="118" height="20" uuid="4af093ba-aeba-4b56-a9a2-922a48710b67"/>
+				<reportElement x="190" y="0" width="118" height="15" uuid="4af093ba-aeba-4b56-a9a2-922a48710b67"/>
 				<textElement>
 					<font fontName="SansSerif"/>
 				</textElement>
@@ -247,37 +254,39 @@ ORDER BY c.fecha_pago DESC, c.fecha_emision DESC, c.numero_comprobante DESC]]>
 		</band>
 	</columnHeader>
 	<detail>
-		<band height="27" splitType="Stretch">
+		<band height="15" splitType="Stretch">
 			<textField>
-				<reportElement x="0" y="1" width="100" height="20" uuid="5a99016d-edcd-4d4c-993d-c33af96e35bb"/>
+				<reportElement x="0" y="1" width="100" height="14" uuid="5a99016d-edcd-4d4c-993d-c33af96e35bb">
+					<property name="com.jaspersoft.studio.unit.height" value="px"/>
+				</reportElement>
 				<textElement>
 					<font fontName="SansSerif"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$F{numero_comprobante}]]></textFieldExpression>
 			</textField>
 			<textField pattern="#,##0.###;#,##0.###-">
-				<reportElement x="340" y="1" width="64" height="20" uuid="6ee00e45-44ef-4da0-b8f6-af3096d3ade4"/>
+				<reportElement x="340" y="1" width="64" height="14" uuid="6ee00e45-44ef-4da0-b8f6-af3096d3ade4"/>
 				<textElement textAlignment="Center">
 					<font fontName="SansSerif"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$F{cantidad_pago}]]></textFieldExpression>
 			</textField>
 			<textField pattern="¤#,##0.##;¤-#,##0.##">
-				<reportElement x="450" y="2" width="84" height="20" uuid="ac005323-88d0-4a61-8a75-9df548568a93"/>
+				<reportElement x="450" y="1" width="84" height="14" uuid="ac005323-88d0-4a61-8a75-9df548568a93"/>
 				<textElement textAlignment="Center">
 					<font fontName="SansSerif"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$F{total_importe}]]></textFieldExpression>
 			</textField>
 			<textField pattern="dd-MM-yyyy">
-				<reportElement x="104" y="2" width="86" height="20" uuid="d46799b8-19e2-4746-95c4-dc6879b0eb3b"/>
+				<reportElement x="104" y="1" width="86" height="14" uuid="d46799b8-19e2-4746-95c4-dc6879b0eb3b"/>
 				<textElement>
 					<font fontName="SansSerif"/>
 				</textElement>
 				<textFieldExpression><![CDATA[java.time.format.DateTimeFormatter.ofPattern("dd-MM-yyyy").format($F{fecha_pago})]]></textFieldExpression>
 			</textField>
 			<textField pattern="dd-MM-yyyy">
-				<reportElement x="190" y="2" width="120" height="20" uuid="71bf3e67-4507-44bf-8eb0-a394e20ef7ff"/>
+				<reportElement x="190" y="1" width="120" height="14" uuid="71bf3e67-4507-44bf-8eb0-a394e20ef7ff"/>
 				<textElement>
 					<font fontName="SansSerif"/>
 				</textElement>
@@ -289,7 +298,7 @@ ORDER BY c.fecha_pago DESC, c.fecha_emision DESC, c.numero_comprobante DESC]]>
 		<band height="44" splitType="Stretch"/>
 	</columnFooter>
 	<summary>
-		<band height="130" splitType="Stretch">
+		<band height="202" splitType="Stretch">
 			<textField>
 				<reportElement x="340" y="0" width="68" height="20" uuid="5b89e571-fed9-4171-8438-dfd4dd9f22c0"/>
 				<textElement textAlignment="Center">
@@ -329,32 +338,32 @@ ORDER BY c.fecha_pago DESC, c.fecha_emision DESC, c.numero_comprobante DESC]]>
 				<text><![CDATA[Cantidad deuda:]]></text>
 			</staticText>
 			<staticText>
-				<reportElement x="340" y="74" width="79" height="20" uuid="e1ca7471-8004-4421-9620-c0426ba26e86"/>
+				<reportElement x="340" y="92" width="79" height="20" uuid="e1ca7471-8004-4421-9620-c0426ba26e86"/>
 				<textElement textAlignment="Right">
 					<font fontName="SansSerif"/>
 				</textElement>
 				<text><![CDATA[Recargo:]]></text>
 			</staticText>
 			<textField pattern="¤#,##0.##;¤-#,##0.##">
-				<reportElement x="422" y="74" width="100" height="20" uuid="3decba41-1621-4e46-bd80-1c8750fe657b"/>
+				<reportElement x="422" y="92" width="100" height="20" uuid="3decba41-1621-4e46-bd80-1c8750fe657b"/>
 				<textElement textAlignment="Left">
 					<font fontName="SansSerif"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$F{recargo}]]></textFieldExpression>
 			</textField>
 			<textField pattern="¤#,##0.##;¤-#,##0.##">
-				<reportElement x="422" y="98" width="100" height="20" uuid="06d1ea47-7a14-4e27-87d7-25a4946b24a2"/>
+				<reportElement x="421" y="73" width="100" height="20" uuid="06d1ea47-7a14-4e27-87d7-25a4946b24a2"/>
 				<textElement textAlignment="Left">
 					<font fontName="SansSerif"/>
 				</textElement>
 				<textFieldExpression><![CDATA[$F{tarifa}*$F{cantidad_deuda}]]></textFieldExpression>
 			</textField>
 			<staticText>
-				<reportElement x="323" y="98" width="96" height="20" uuid="bb67baf8-df1d-4e78-9791-6b23cf8b681e"/>
+				<reportElement x="322" y="73" width="96" height="20" uuid="bb67baf8-df1d-4e78-9791-6b23cf8b681e"/>
 				<textElement textAlignment="Right">
 					<font fontName="SansSerif"/>
 				</textElement>
-				<text><![CDATA[Total con Recargo:]]></text>
+				<text><![CDATA[Subtotal:]]></text>
 			</staticText>
 			<textField pattern="dd-MM-yyyy">
 				<reportElement x="422" y="33" width="94" height="20" uuid="2bf86779-7c8e-4e9f-aba1-5582af0c9ab3"/>
@@ -370,6 +379,20 @@ ORDER BY c.fecha_pago DESC, c.fecha_emision DESC, c.numero_comprobante DESC]]>
 				</textElement>
 				<text><![CDATA[A pagar desde:]]></text>
 			</staticText>
+			<staticText>
+				<reportElement x="324" y="111" width="96" height="20" uuid="02ec31f4-3ee9-49e1-94c2-005e42f03410"/>
+				<textElement textAlignment="Right">
+					<font fontName="SansSerif"/>
+				</textElement>
+				<text><![CDATA[Total con Recargo:]]></text>
+			</staticText>
+			<textField pattern="¤#,##0.##;¤-#,##0.##">
+				<reportElement x="423" y="111" width="100" height="20" uuid="f4050129-77ff-4375-aed8-245e0be15de7"/>
+				<textElement textAlignment="Left">
+					<font fontName="SansSerif"/>
+				</textElement>
+				<textFieldExpression><![CDATA[$V{totalconrecargo}]]></textFieldExpression>
+			</textField>
 		</band>
 	</summary>
 </jasperReport>
