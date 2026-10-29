@@ -26,6 +26,16 @@
             </div>
             <div class="mensaje-alerta mt-3" id="contenedor-alertas" aria-live="polite"></div>
 
+            <section th:if="${esRoot}" class="usuarios-sistema-filtros card card-body mt-3">
+                <label for="filtroSucursalUsuariosSistema" class="form-label">Filtrar por sucursal</label>
+                <select id="filtroSucursalUsuariosSistema" class="form-select">
+                    <option value="">Todas las sucursales</option>
+                    <option th:each="sucursal : ${sucursales}"
+                            th:value="${sucursal.codigoSucursal}"
+                            th:text="${sucursal.nombreSucursal + ' - ' + sucursal.ciudad.nombreCiudad}"></option>
+                </select>
+            </section>
+
             <section class="usuarios-sistema-tabla-card">
                 <table id="tablaUsuariosSistema" class="table table-striped table-hover align-middle w-100">
                     <thead>

@@ -80,6 +80,13 @@ public class UsuarioSistemaController {
             @RequestParam(name = "cantElemento", defaultValue = "10") int cantElemento,
             @RequestParam(name = "filtro", defaultValue = "") String filtro, Model modelo) {
         modelo.addAttribute("titulo", "UsuarioSistema");
+        boolean root = esRoot();
+        modelo.addAttribute("esRoot", root);
+        if (root) {
+            modelo.addAttribute("sucursales", sucursalService.listar());
+        } else {
+            modelo.addAttribute("codigoSucursalSesion", getUserSession().getSucursal().getCodigoSucursal());
+        }
         return "usuarioSistema/usuarioSistema";
     }
 
@@ -92,15 +99,22 @@ public class UsuarioSistemaController {
             @RequestParam(defaultValue = "10") int length,
             @RequestParam(name = "search[value]", required = false) String busqueda,
             @RequestParam(name = "order[0][column]", defaultValue = "0") int columna,
-            @RequestParam(name = "order[0][dir]", defaultValue = "asc") String direccion) {
+            @RequestParam(name = "order[0][dir]", defaultValue = "asc") String direccion,
+            @RequestParam(name = "codigoSucursal", required = false) Integer codigoSucursalSolicitada) {
         int limite = Math.min(Math.max(length, 1), 100);
         Sort.Direction sentido = "desc".equalsIgnoreCase(direccion) ? Sort.Direction.DESC : Sort.Direction.ASC;
         Pageable pageable = PageRequest.of(Math.max(start, 0) / limite, limite,
                 Sort.by(sentido, ordenUsuarioSistema(columna)));
+        UsuarioSistema usuarioSesion = getUserSession();
+        boolean root = esRoot();
+        Integer codigoSucursal = root
+                ? resolverSucursalFiltroRoot(codigoSucursalSolicitada)
+                : usuarioSesion.getSucursal().getCodigoSucursal();
+        boolean excluirRoot = !root;
         String filtro = busqueda == null ? "" : busqueda.trim();
         Page<UsuarioSistema> pagina = filtro.isBlank()
-                ? usuarioSistemaService.findAll(pageable)
-                : usuarioSistemaService.buscar(pageable, filtro);
+                ? usuarioSistemaService.listarFiltrado(codigoSucursal, excluirRoot, pageable)
+                : usuarioSistemaService.buscarFiltrado(codigoSucursal, excluirRoot, pageable, filtro);
         List<Map<String, Object>> filas = pagina.getContent().stream().map(usuario -> {
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("codigo", usuario.getCodigoUsuarioSistema());
@@ -110,7 +124,20 @@ public class UsuarioSistemaController {
             fila.put("estado", usuario.getEstado().getEstado());
             return fila;
         }).toList();
-        return new DataTableResponseV2<>(draw, usuarioSistemaService.contar(), pagina.getTotalElements(), filas);
+        return new DataTableResponseV2<>(draw, usuarioSistemaService.contarFiltrado(codigoSucursal, excluirRoot),
+                pagina.getTotalElements(), filas);
+    }
+
+    private Integer resolverSucursalFiltroRoot(Integer codigoSucursalSolicitada) {
+        if (codigoSucursalSolicitada == null || codigoSucursalSolicitada <= 0) {
+            return null;
+        }
+        Sucursal sucursal = sucursalService.encontrar(new Sucursal(codigoSucursalSolicitada));
+        if (sucursal == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Sucursal no encontrada");
+        }
+        return sucursal.getCodigoSucursal();
     }
 
     private String ordenUsuarioSistema(int columna) {

@@ -10,27 +10,54 @@ import org.springframework.data.repository.query.Param;
 public interface UsuarioSistemaDao extends JpaRepository<UsuarioSistema, Integer> {
 
     @Query("""
-           SELECT u  FROM UsuarioSistema u 
-           LEFT JOIN FETCH u.detalleUsuarioSistema AS dtus
-           LEFT JOIN FETCH dtus.rol as r
+           SELECT u FROM UsuarioSistema u
+           LEFT JOIN FETCH u.detalleUsuarioSistema dtus
+           LEFT JOIN FETCH dtus.rol r
            JOIN FETCH u.sucursal s
-           JOIN FETCH s.empresa 
+           JOIN FETCH s.empresa
            JOIN FETCH s.ciudad
            JOIN FETCH u.estado
-           WHERE u.nombre= ?1
+           WHERE u.nombre = ?1
            """)
     UsuarioSistema findByNombre(String nombre);
 
     @Query(value = """
-           SELECT u  FROM UsuarioSistema u 
+           SELECT u FROM UsuarioSistema u
            JOIN FETCH u.sucursal s
-           JOIN FETCH s.empresa 
+           JOIN FETCH s.empresa
            JOIN FETCH s.ciudad
            JOIN FETCH u.estado
            WHERE u.codigoUsuarioSistema > 0
            """,
-            countQuery = "SELECT COUNT(u) FROM UsuarioSistema u  WHERE u.codigoUsuarioSistema >0")
-    Page<UsuarioSistema> listar(Pageable pageable); 
+           countQuery = "SELECT COUNT(u) FROM UsuarioSistema u WHERE u.codigoUsuarioSistema > 0")
+    Page<UsuarioSistema> listar(Pageable pageable);
+
+    @Query(value = """
+           SELECT u FROM UsuarioSistema u
+           JOIN FETCH u.sucursal s
+           JOIN FETCH s.empresa
+           JOIN FETCH s.ciudad
+           JOIN FETCH u.estado
+           WHERE u.codigoUsuarioSistema > 0
+             AND (:codigoSucursal IS NULL OR s.codigoSucursal = :codigoSucursal)
+             AND (:excluirRoot = false OR NOT EXISTS (
+                   SELECT d.detalleUsuarioSistemaPK.codigoRol
+                   FROM DetalleUsuarioSistema d JOIN d.rol r
+                   WHERE d.detalleUsuarioSistemaPK.codigoUsuarioSistema = u.codigoUsuarioSistema
+                     AND UPPER(r.nombre) = 'ROOT'))
+           """,
+           countQuery = """
+           SELECT COUNT(u) FROM UsuarioSistema u JOIN u.sucursal s
+           WHERE u.codigoUsuarioSistema > 0
+             AND (:codigoSucursal IS NULL OR s.codigoSucursal = :codigoSucursal)
+             AND (:excluirRoot = false OR NOT EXISTS (
+                   SELECT d.detalleUsuarioSistemaPK.codigoRol
+                   FROM DetalleUsuarioSistema d JOIN d.rol r
+                   WHERE d.detalleUsuarioSistemaPK.codigoUsuarioSistema = u.codigoUsuarioSistema
+                     AND UPPER(r.nombre) = 'ROOT'))
+           """)
+    Page<UsuarioSistema> listarFiltrado(@Param("codigoSucursal") Integer codigoSucursal,
+            @Param("excluirRoot") boolean excluirRoot, Pageable pageable);
 
     @Query(value = """
            SELECT u FROM UsuarioSistema u
@@ -38,6 +65,12 @@ public interface UsuarioSistemaDao extends JpaRepository<UsuarioSistema, Integer
            JOIN FETCH s.ciudad c
            JOIN FETCH u.estado e
            WHERE u.codigoUsuarioSistema > 0
+             AND (:codigoSucursal IS NULL OR s.codigoSucursal = :codigoSucursal)
+             AND (:excluirRoot = false OR NOT EXISTS (
+                   SELECT d.detalleUsuarioSistemaPK.codigoRol
+                   FROM DetalleUsuarioSistema d JOIN d.rol r
+                   WHERE d.detalleUsuarioSistemaPK.codigoUsuarioSistema = u.codigoUsuarioSistema
+                     AND UPPER(r.nombre) = 'ROOT'))
              AND (LOWER(u.nombre) LIKE LOWER(CONCAT('%', :filtro, '%'))
                OR LOWER(s.nombreSucursal) LIKE LOWER(CONCAT('%', :filtro, '%'))
                OR LOWER(c.nombreCiudad) LIKE LOWER(CONCAT('%', :filtro, '%')))
@@ -46,17 +79,36 @@ public interface UsuarioSistemaDao extends JpaRepository<UsuarioSistema, Integer
            JOIN u.sucursal s
            JOIN s.ciudad c
            WHERE u.codigoUsuarioSistema > 0
+             AND (:codigoSucursal IS NULL OR s.codigoSucursal = :codigoSucursal)
+             AND (:excluirRoot = false OR NOT EXISTS (
+                   SELECT d.detalleUsuarioSistemaPK.codigoRol
+                   FROM DetalleUsuarioSistema d JOIN d.rol r
+                   WHERE d.detalleUsuarioSistemaPK.codigoUsuarioSistema = u.codigoUsuarioSistema
+                     AND UPPER(r.nombre) = 'ROOT'))
              AND (LOWER(u.nombre) LIKE LOWER(CONCAT('%', :filtro, '%'))
                OR LOWER(s.nombreSucursal) LIKE LOWER(CONCAT('%', :filtro, '%'))
                OR LOWER(c.nombreCiudad) LIKE LOWER(CONCAT('%', :filtro, '%')))
            """)
-    Page<UsuarioSistema> buscar(Pageable pageable, @Param("filtro") String filtro);
+    Page<UsuarioSistema> buscarFiltrado(@Param("codigoSucursal") Integer codigoSucursal,
+            @Param("excluirRoot") boolean excluirRoot, @Param("filtro") String filtro,
+            Pageable pageable);
+
+    @Query("""
+           SELECT COUNT(u) FROM UsuarioSistema u
+           WHERE u.codigoUsuarioSistema > 0
+             AND (:codigoSucursal IS NULL OR u.sucursal.codigoSucursal = :codigoSucursal)
+             AND (:excluirRoot = false OR NOT EXISTS (
+                   SELECT d.detalleUsuarioSistemaPK.codigoRol
+                   FROM DetalleUsuarioSistema d JOIN d.rol r
+                   WHERE d.detalleUsuarioSistemaPK.codigoUsuarioSistema = u.codigoUsuarioSistema
+                     AND UPPER(r.nombre) = 'ROOT'))
+           """)
+    long contarFiltrado(@Param("codigoSucursal") Integer codigoSucursal,
+            @Param("excluirRoot") boolean excluirRoot);
 
     @Query("SELECT COUNT(u) FROM UsuarioSistema u WHERE u.codigoUsuarioSistema > 0")
     long contarUsuariosSistema();
 
-    //generar codigo de usuario para nuevo registro
-    @Query("SELECT MAX(u.codigoUsuarioSistema) as codigoUsuarioSistema FROM UsuarioSistema u ")
-    public Integer getCodigoUsuarioSistema();
-
+    @Query("SELECT MAX(u.codigoUsuarioSistema) FROM UsuarioSistema u")
+    Integer getCodigoUsuarioSistema();
 }

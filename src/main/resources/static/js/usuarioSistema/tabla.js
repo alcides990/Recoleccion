@@ -16,7 +16,10 @@ $(function () {
             url: '/usuarioSistema/tabla',
             type: 'POST',
             headers: {'X-CSRF-TOKEN': token},
-            data: datos => { datos._csrf = token; }
+            data: datos => {
+                datos._csrf = token;
+                datos.codigoSucursal = $('#filtroSucursalUsuariosSistema').val() || '';
+            }
         },
         columns: [
             {data: 'codigo'},
@@ -52,5 +55,9 @@ $(function () {
             }
         ],
         language: {url: '/i18n/es-ES.json'}
+    });
+
+    $('#filtroSucursalUsuariosSistema').on('change', function () {
+        $('#tablaUsuariosSistema').DataTable().ajax.reload();
     });
 });

@@ -424,7 +424,16 @@
                                     <select class="form-select" name="grupo" id="grupo">
                                         <option value="cob">Resumen por cobrador</option>
                                         <option value="zona">Resumen por zona</option>
+                                        <option value="categoria">Cobranza por categoría</option>
                                         <option value="seguimiento">Seguimiento por cobrador</option>
+                                    </select>
+                                </div>
+                                <div class="col-12 categoria-agrupacion-campo" style="display: none;">
+                                    <label class="form-label" for="ingresos-categoria-agrupacion">Agrupar cobranza por</label>
+                                    <select class="form-select" name="agrupacion" id="ingresos-categoria-agrupacion">
+                                        <option value="GENERAL">General</option>
+                                        <option value="ZONA">Por zona</option>
+                                        <option value="COBRADOR">Por cobrador</option>
                                     </select>
                                 </div>
                                 <div class="col-sm-6 seguimiento-cobrador-campo" style="display: none;">
@@ -537,8 +546,10 @@
             }
 
             function actualizarSeguimientoCobrador() {
-                const seguimiento = $('#grupo').val() === 'seguimiento';
+                const grupo = $('#grupo').val();
+                const seguimiento = grupo === 'seguimiento';
                 $('.seguimiento-cobrador-campo').stop(true, true).toggle(seguimiento);
+                $('.categoria-agrupacion-campo').stop(true, true).toggle(grupo === 'categoria');
             }
             $('#grupo').on('change', actualizarSeguimientoCobrador);
             $('#ingresos-modal').on('shown.bs.modal', actualizarSeguimientoCobrador);
@@ -578,7 +589,16 @@
                 const datos = Object.fromEntries(new FormData(formulario).entries());
                 const contenedor = formulario.id === 'frm-comisiones'
                         ? '#contenedor-alertas-comisiones' : '#contenedor-alertas-ingresos';
-                getReporte(datos, '/reporte/ingresos', contenedor,
+                const url = formulario.id === 'frm-ingresos' && datos.grupo === 'categoria'
+                        ? '/reporte/cobranza-categoria' : '/reporte/ingresos';
+                if (datos.grupo === 'categoria') {
+                    delete datos['ingresos-desde'];
+                    delete datos['ingresos-hasta'];
+                    datos.desde = $('#ingresos-desde').val();
+                    datos.hasta = $('#ingresos-hasta').val();
+                    datos.agrupacion = $('#ingresos-categoria-agrupacion').val();
+                }
+                getReporte(datos, url, contenedor,
                         $(formulario).find('button[type="submit"]'));
             });
 

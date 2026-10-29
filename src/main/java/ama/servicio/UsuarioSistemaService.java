@@ -49,16 +49,18 @@ public class UsuarioSistemaService implements UserDetailsService {
         return new User(usuarioSistema.getNombre(), usuarioSistema.getClave(), roles);
     }
 
-    public Page<UsuarioSistema> findAll(Pageable pageable) {
-        return UsuarioSistemaDao.listar(pageable);
+    public Page<UsuarioSistema> listarFiltrado(Integer codigoSucursal,
+            boolean excluirRoot, Pageable pageable) {
+        return UsuarioSistemaDao.listarFiltrado(codigoSucursal, excluirRoot, pageable);
     }
 
-    public Page<UsuarioSistema> buscar(Pageable pageable, String filtro) {
-        return UsuarioSistemaDao.buscar(pageable, filtro);
+    public Page<UsuarioSistema> buscarFiltrado(Integer codigoSucursal,
+            boolean excluirRoot, Pageable pageable, String filtro) {
+        return UsuarioSistemaDao.buscarFiltrado(codigoSucursal, excluirRoot, filtro, pageable);
     }
 
-    public long contar() {
-        return UsuarioSistemaDao.contarUsuariosSistema();
+    public long contarFiltrado(Integer codigoSucursal, boolean excluirRoot) {
+        return UsuarioSistemaDao.contarFiltrado(codigoSucursal, excluirRoot);
     }
 
     public <S extends UsuarioSistema> S save(S entity) {

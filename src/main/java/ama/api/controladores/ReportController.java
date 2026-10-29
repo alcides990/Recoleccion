@@ -337,6 +337,56 @@ public class ReportController {
         return new ReportGenerator().getReporte(reporte);
     }
 
+    @PostMapping("/cobranza-categoria")
+    public ResponseEntity<?> reporteCobranzaPorCategoria(
+            @RequestParam(name = "agrupacion", defaultValue = "GENERAL") String agrupacion,
+            @RequestParam("desde") String desdeTexto,
+            @RequestParam("hasta") String hastaTexto) throws SQLException {
+        String agrupacionNormalizada = agrupacion == null
+                ? "GENERAL" : agrupacion.trim().toUpperCase();
+        String descripcion = switch (agrupacionNormalizada) {
+            case "GENERAL" -> "General";
+            case "ZONA" -> "Por zona";
+            case "COBRADOR" -> "Por cobrador";
+            default -> null;
+        };
+        if (descripcion == null) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("mensaje", "La agrupación seleccionada no es válida."));
+        }
+
+        LocalDate desde;
+        LocalDate hasta;
+        try {
+            desde = LocalDate.parse(desdeTexto);
+            hasta = LocalDate.parse(hastaTexto);
+        } catch (DateTimeParseException | NullPointerException ex) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("mensaje", "Seleccione un rango de fechas válido."));
+        }
+        if (hasta.isBefore(desde)) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("mensaje", "La fecha hasta no puede ser anterior a la fecha desde."));
+        }
+
+        Sucursal sucursal = getSucursalSession();
+        Map<String, Object> parametros = new HashMap<>();
+        parametros.put("codigoSucursal", sucursal.getCodigoSucursal());
+        parametros.put("sucursal", sucursal.getNombreSucursal());
+        parametros.put("desde", java.sql.Date.valueOf(desde));
+        parametros.put("hasta", java.sql.Date.valueOf(hasta));
+        parametros.put("agrupacion", agrupacionNormalizada);
+        parametros.put("agrupacionDescripcion", descripcion);
+
+        Reporte reporte = Reporte.builder()
+                .conexion(dataSource.getConnection())
+                .nombre("Cobranza por categoria")
+                .ruta("reportes/cobranzaPorCategoria.jasper")
+                .parametros(parametros)
+                .build();
+        return new ReportGenerator().getReporte(reporte);
+    }
+
     @PostMapping("/usuarios-servicio")
     public ResponseEntity<?> reporteUsuariosServicio(
             @RequestParam(name = "agrupacion", defaultValue = "GENERAL") String agrupacion)
