@@ -24,6 +24,11 @@
                 <span th:text="${mensaje}"></span>
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             </div>
+            <div th:if="${error}" class="alert alert-danger alert-dismissible fade show mt-3" role="alert">
+                <i class="fa-solid fa-circle-exclamation me-1"></i>
+                <span th:text="${error}"></span>
+                <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+            </div>
             <div class="mensaje-alerta mt-3" id="contenedor-alertas" aria-live="polite"></div>
 
             <section th:if="${esRoot}" class="usuarios-sistema-filtros card card-body mt-3">

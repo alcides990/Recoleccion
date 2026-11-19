@@ -75,6 +75,11 @@ public class UsuarioSistemaService implements UserDetailsService {
         return UsuarioSistemaDao.findById(id);
     }
 
+    @Transactional(readOnly = true)
+    public UsuarioSistema findByNombre(String nombre) {
+        return UsuarioSistemaDao.findByNombre(nombre);
+    }
+
     @Transactional
     public void deleteById(Integer id) {
         UsuarioSistemaDao.deleteById(id);

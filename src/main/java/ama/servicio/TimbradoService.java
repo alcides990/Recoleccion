@@ -9,6 +9,10 @@ public interface TimbradoService {
     public List<Timbrado> listar();
 
     public List<Timbrado> listarActivos();
+
+    public List<Timbrado> listarActivosPorEmpresa(Integer codigoEmpresa);
+
+    public List<Timbrado> listarVisiblesPorEmpresaYSucursal(Integer codigoEmpresa, Integer codigoSucursal);
     
     public Timbrado guardar(Timbrado timbrado);
     

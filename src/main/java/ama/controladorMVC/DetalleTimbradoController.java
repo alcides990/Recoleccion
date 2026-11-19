@@ -106,6 +106,12 @@ public class DetalleTimbradoController {
             redirect.addFlashAttribute("error", "El timbrado o punto de expedición seleccionado no existe.");
             return "redirect:/detalleTimbrado/listar";
         }
+        if (timbradoSeleccionado.getEmpresa() == null
+                || !usuario().getSucursal().getEmpresa().getCodigoEmpresa()
+                        .equals(timbradoSeleccionado.getEmpresa().getCodigoEmpresa())) {
+            redirect.addFlashAttribute("error", "El timbrado seleccionado pertenece a otra empresa.");
+            return "redirect:/detalleTimbrado/listar";
+        }
         DetalleTimbradoPK id = new DetalleTimbradoPK(codigoTimbrado, codigoPuntoExpedicion, codigoSucursal);
         boolean esEdicion = detalleDao.existsById(id);
         if (!esEdicion && (timbradoSeleccionado.getEstado() == null
@@ -159,8 +165,12 @@ public class DetalleTimbradoController {
     private void cargarCombos(Model model, DetalleTimbrado detalleEdicion) {
         UsuarioSistema usuario = usuario();
         model.addAttribute("titulo", "Detalle de timbrado");
-        List<Timbrado> timbrados = new ArrayList<>(timbradoService.listarActivos());
+        List<Timbrado> timbrados = new ArrayList<>(timbradoService.listarActivosPorEmpresa(
+                usuario.getSucursal().getEmpresa().getCodigoEmpresa()));
         if (detalleEdicion != null && detalleEdicion.getTimbrado() != null
+                && detalleEdicion.getTimbrado().getEmpresa() != null
+                && usuario.getSucursal().getEmpresa().getCodigoEmpresa()
+                        .equals(detalleEdicion.getTimbrado().getEmpresa().getCodigoEmpresa())
                 && timbrados.stream().noneMatch(t -> t.getCodigoTimbrado()
                         .equals(detalleEdicion.getTimbrado().getCodigoTimbrado()))) {
             timbrados.add(detalleEdicion.getTimbrado());

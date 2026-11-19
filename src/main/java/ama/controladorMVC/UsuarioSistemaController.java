@@ -171,6 +171,21 @@ public class UsuarioSistemaController {
         Map<String, Object> datosAntes = alta ? null
                 : auditoriaEntidad.usuarioSistema(usuarioSistema.getCodigoUsuarioSistema());
         usuarioSistema.setEstado(new Estado(1));
+        String nombreSolicitado = usuarioSistema.getNombre() == null
+                ? "" : usuarioSistema.getNombre().trim();
+        if (nombreSolicitado.isBlank()) {
+            flash.addFlashAttribute("error", "Ingrese un nombre de usuario.");
+            return "redirect:/usuarioSistema/listar";
+        }
+        UsuarioSistema existentePorNombre = usuarioSistemaService
+                .findByNombre(nombreSolicitado);
+        if (existentePorNombre != null
+                && !existentePorNombre.getCodigoUsuarioSistema().equals(usuarioSistema.getCodigoUsuarioSistema())) {
+            flash.addFlashAttribute("error", "El nombre de usuario '" + nombreSolicitado
+                    + "' ya está registrado. Elija otro nombre.");
+            return "redirect:/usuarioSistema/listar";
+        }
+        usuarioSistema.setNombre(nombreSolicitado);
         if (usuarioSistema.getCodigoUsuarioSistema() == null) {
             usuarioSistema.setSucursal(resolverSucursalAlta(usuarioSistema, userSession));
             Integer codigoUsuario = usuarioSistemaService.getCodigoUsuarioSistema() + 1;

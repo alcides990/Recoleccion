@@ -23,7 +23,19 @@ public class timbradoServiceImpl implements TimbradoService {
     @Transactional(readOnly = true)
     @Override
     public List<Timbrado> listarActivos() {
-        return timbradoDao.listarActivos();
+        return timbradoDao.listarActivosPorEmpresa(1);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Timbrado> listarActivosPorEmpresa(Integer codigoEmpresa) {
+        return timbradoDao.listarActivosPorEmpresa(codigoEmpresa);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
+    public List<Timbrado> listarVisiblesPorEmpresaYSucursal(Integer codigoEmpresa, Integer codigoSucursal) {
+        return timbradoDao.listarVisiblesPorEmpresaYSucursal(codigoEmpresa, codigoSucursal);
     }
 
     @Transactional
