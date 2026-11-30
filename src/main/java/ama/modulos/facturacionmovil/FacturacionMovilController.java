@@ -1,7 +1,9 @@
 package ama.modulos.facturacionmovil;
 
 import ama.dao.ServicioDao;
+import ama.dao.ZonaDao;
 import ama.dao.DetalleTimbradoDao;
+import ama.dominio.Zona;
 import ama.dominio.DetalleTimbrado;
 import ama.dominio.DetalleTimbradoPK;
 import ama.servicio.NumeradorAutoimpresorService;
@@ -63,6 +65,7 @@ public class FacturacionMovilController {
     private final SerieService series;
     private final TimbradoService timbrados;
     private final ServicioDao servicios;
+    private final ZonaDao zonas;
     private final ComprobanteService comprobantes;
     private final ParametroService parametros;
     private final DetalleTimbradoMovilRepository detallesTimbrado;
@@ -77,7 +80,7 @@ public class FacturacionMovilController {
     public FacturacionMovilController(CobradorService cobradores, ComisionService comisiones,
             CondicionVentaService condiciones, MetodoPagoService metodos,
             PuntoExpedicionService puntos, TipoComprobanteService tipos, SerieService series,
-            TimbradoService timbrados, ServicioDao servicios,
+            TimbradoService timbrados, ServicioDao servicios, ZonaDao zonas,
             ComprobanteService comprobantes, ParametroService parametros,
             DetalleTimbradoMovilRepository detallesTimbrado, HttpSession session,
             ComprobanteController comprobanteController,
@@ -93,6 +96,7 @@ public class FacturacionMovilController {
         this.series = series;
         this.timbrados = timbrados;
         this.servicios = servicios;
+        this.zonas = zonas;
         this.comprobantes = comprobantes;
         this.parametros = parametros;
         this.detallesTimbrado = detallesTimbrado;
@@ -140,23 +144,46 @@ public class FacturacionMovilController {
         return ResponseEntity.ok(salida);
     }
 
+    @GetMapping("/zonas")
+    @PreAuthorize("isAuthenticated()")
+    @Transactional(readOnly = true)
+    public ResponseEntity<?> zonas() {
+        UsuarioSistema usuario = usuarioSession();
+        if (usuario == null || usuario.getSucursal() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("mensaje", "Sesión vencida."));
+        }
+        return ResponseEntity.ok(zonas.listarPorSucursal(
+                org.springframework.data.domain.PageRequest.of(0, 1000),
+                usuario.getSucursal().getCodigoSucursal()).getContent().stream()
+                .map(z -> Map.of("codigoZona", z.getCodigoZona(), "nombreZona", z.getNombreZona()))
+                .toList());
+    }
+
+    /** Compatibilidad con llamadas internas y pruebas del contrato anterior. */
+    public ResponseEntity<?> buscarServicios(String tipo, String valor) {
+        return buscarServicios(tipo, valor, null);
+    }
+
     @GetMapping("/servicios")
     @PreAuthorize("isAuthenticated()")
     @Transactional(readOnly = true)
-    public ResponseEntity<?> buscarServicios(@RequestParam String tipo,
-            @RequestParam String valor) {
+    public ResponseEntity<?> buscarServicios(
+            @RequestParam(required = false, defaultValue = "") String tipo,
+            @RequestParam(required = false, defaultValue = "") String valor,
+            @RequestParam(required = false) Integer codigoZona) {
         UsuarioSistema usuario = usuarioSession();
         if (usuario == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("mensaje", "Sesión vencida."));
         }
         String filtro = valor == null ? "" : valor.trim();
-        if (filtro.isEmpty()) {
-            return ResponseEntity.badRequest().body(Map.of("mensaje", "Ingrese un valor para buscar."));
-        }
         Integer sucursal = usuario.getSucursal().getCodigoSucursal();
         List<Servicio> encontrados;
-        if ("manzana".equalsIgnoreCase(tipo)) {
+        if (codigoZona != null) {
+            encontrados = servicios.buscarActivosPorZona(sucursal, codigoZona, PageRequest.of(0, 5000));
+        } else if (filtro.isEmpty()) {
+            return ResponseEntity.badRequest().body(Map.of("mensaje", "Ingrese un valor para buscar."));
+        } else if ("manzana".equalsIgnoreCase(tipo)) {
             try {
                 encontrados = servicios.buscarActivosPorManzana(sucursal,
                         Integer.valueOf(filtro), PageRequest.of(0, 100));

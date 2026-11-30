@@ -66,6 +66,19 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
             @Param("nombre") String nombre, Pageable limite);
 
     @Query("""
+            SELECT s FROM Servicio s
+            JOIN FETCH s.usuario u JOIN FETCH s.categoria cat
+            JOIN FETCH s.manzana m JOIN FETCH m.zona z
+            JOIN FETCH s.estado est
+            WHERE s.sucursal.codigoSucursal = :sucursal
+              AND est.codigoEstado = 1
+              AND z.codigoZona = :zona
+            ORDER BY u.nombre, u.apellido, s.cuentaCorriente
+            """)
+    List<Servicio> buscarActivosPorZona(@Param("sucursal") Integer sucursal,
+            @Param("zona") Integer zona, Pageable limite);
+
+    @Query("""
            SELECT COUNT(s) FROM Servicio s
            WHERE s.sucursal.codigoSucursal = :codigoSucursal
            """)
