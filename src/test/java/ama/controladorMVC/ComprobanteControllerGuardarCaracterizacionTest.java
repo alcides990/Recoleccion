@@ -1,0 +1,86 @@
+package ama.controladorMVC;
+
+import ama.dominio.ComprobanteGuardar;
+import ama.dominio.Sucursal;
+import ama.dominio.UsuarioSistema;
+import ama.servicio.ServicioService;
+import ama.servicio.ComprobanteService;
+import ama.dao.DetalleTimbradoDao;
+import ama.servicio.AuditoriaComprobanteService;
+import ama.servicio.NumeradorAutoimpresorService;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+/**
+ * Pruebas de caracterización: fijan el comportamiento actual de
+ * {@link ComprobanteController#guardarComprobante} antes de refactorizarlo.
+ * No describen un diseño deseado; describen lo que el método hace hoy.
+ */
+class ComprobanteControllerGuardarCaracterizacionTest {
+
+    private ComprobanteController controller;
+    private ServicioService servicioService;
+    private ComprobanteService comprobanteService;
+    private DetalleTimbradoDao detalleTimbradoDao;
+    private HttpSession httpSession;
+
+    @org.junit.jupiter.api.BeforeEach
+    void prepararControlador() {
+        controller = new ComprobanteController();
+        servicioService = mock(ServicioService.class);
+        comprobanteService = mock(ComprobanteService.class);
+        detalleTimbradoDao = mock(DetalleTimbradoDao.class);
+        httpSession = mock(HttpSession.class);
+
+        ReflectionTestUtils.setField(controller, "servicioService", servicioService);
+        ReflectionTestUtils.setField(controller, "comprobanteService", comprobanteService);
+        ReflectionTestUtils.setField(controller, "detalleTimbradoDao", detalleTimbradoDao);
+        ReflectionTestUtils.setField(controller, "httpSession", httpSession);
+        ReflectionTestUtils.setField(controller, "auditoriaComprobanteService",
+                mock(AuditoriaComprobanteService.class));
+        ReflectionTestUtils.setField(controller, "numeradorAutoimpresorService",
+                mock(NumeradorAutoimpresorService.class));
+
+        UsuarioSistema usuario = new UsuarioSistema(7);
+        usuario.setSucursal(new Sucursal(1));
+        when(httpSession.getAttribute("usuarioSistema")).thenReturn(usuario);
+    }
+
+    @Test
+    void sinFechaDePagoRechazaConBadRequestSinConsultarNada() {
+        ComprobanteGuardar solicitud = new ComprobanteGuardar();
+        solicitud.setFechaPago(null);
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo("Seleccione la fecha de pago.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void cuentaDeOtraSucursalRechazaConBadRequestYNoGuarda() {
+        ComprobanteGuardar solicitud = new ComprobanteGuardar();
+        solicitud.setFechaPago(java.time.LocalDate.of(2026, 8, 31));
+        solicitud.setCuentaCorriente("CTA-99");
+        // El servicio pertenece a la sucursal 2, pero la sesión es la sucursal 1.
+        ama.dominio.Servicio ajeno = new ama.dominio.Servicio("CTA-99");
+        ajeno.setSucursal(new Sucursal(2));
+        when(servicioService.encontrar("CTA-99", 1)).thenReturn(ajeno);
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo("La cuenta seleccionada no pertenece a la sucursal.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+}
