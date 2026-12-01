@@ -239,26 +239,13 @@ public class ComprobanteController {
     @Transactional
     @ResponseBody
     public ResponseEntity<?> guardarComprobante(@RequestBody ComprobanteGuardar comprobanteRequest) {
-        if (comprobanteRequest.getFechaPago() == null) {
-            return ResponseEntity.badRequest().body("Seleccione la fecha de pago.");
-        }
-        if (comprobanteRequest.getCuentaCorriente() == null
-                || comprobanteRequest.getCuentaCorriente().isBlank()) {
-            return ResponseEntity.badRequest().body("Seleccione una cuenta corriente.");
+        String errorCabecera = errorDeCabecera(comprobanteRequest);
+        if (errorCabecera != null) {
+            return ResponseEntity.badRequest().body(errorCabecera);
         }
         Servicio servicioFacturado = servicioService.encontrar(
                 comprobanteRequest.getCuentaCorriente().trim(),
                 getSucursalSession().getCodigoSucursal());
-        if (servicioFacturado == null || servicioFacturado.getSucursal() == null
-                || !getSucursalSession().getCodigoSucursal().equals(
-                        servicioFacturado.getSucursal().getCodigoSucursal())) {
-            return ResponseEntity.badRequest().body("La cuenta seleccionada no pertenece a la sucursal.");
-        }
-        if (servicioFacturado.getCategoria() == null
-                || servicioFacturado.getCategoria().getTarifa() == null
-                || servicioFacturado.getCategoria().getTarifa() <= 0) {
-            return ResponseEntity.badRequest().body("La cuenta no tiene una categoría con tarifa válida.");
-        }
         comprobanteRequest.setCuentaCorriente(servicioFacturado.getCuentaCorriente());
         comprobanteRequest.setCodigoCategoria(
                 servicioFacturado.getCategoria().getCodigoCategoria());
@@ -479,6 +466,35 @@ public class ComprobanteController {
                     .body("Error al guardar factura: " + e.getMostSpecificCause().getMessage());
         }
 
+    }
+
+    /**
+     * Valida la cabecera del comprobante (fecha, cuenta, sucursal y tarifa).
+     * Devuelve el mensaje de error, o null si la cabecera es válida.
+     * No modifica el request.
+     */
+    private String errorDeCabecera(ComprobanteGuardar comprobanteRequest) {
+        if (comprobanteRequest.getFechaPago() == null) {
+            return "Seleccione la fecha de pago.";
+        }
+        if (comprobanteRequest.getCuentaCorriente() == null
+                || comprobanteRequest.getCuentaCorriente().isBlank()) {
+            return "Seleccione una cuenta corriente.";
+        }
+        Servicio servicioFacturado = servicioService.encontrar(
+                comprobanteRequest.getCuentaCorriente().trim(),
+                getSucursalSession().getCodigoSucursal());
+        if (servicioFacturado == null || servicioFacturado.getSucursal() == null
+                || !getSucursalSession().getCodigoSucursal().equals(
+                        servicioFacturado.getSucursal().getCodigoSucursal())) {
+            return "La cuenta seleccionada no pertenece a la sucursal.";
+        }
+        if (servicioFacturado.getCategoria() == null
+                || servicioFacturado.getCategoria().getTarifa() == null
+                || servicioFacturado.getCategoria().getTarifa() <= 0) {
+            return "La cuenta no tiene una categoría con tarifa válida.";
+        }
+        return null;
     }
 
     private ResponseEntity<?> validarComprobate(

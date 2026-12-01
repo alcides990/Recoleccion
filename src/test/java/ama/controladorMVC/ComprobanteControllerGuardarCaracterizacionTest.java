@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -32,6 +33,7 @@ class ComprobanteControllerGuardarCaracterizacionTest {
     private ComprobanteService comprobanteService;
     private DetalleTimbradoDao detalleTimbradoDao;
     private HttpSession httpSession;
+    private ama.servicio.ComisionService comisionService;
 
     @org.junit.jupiter.api.BeforeEach
     void prepararControlador() {
@@ -40,7 +42,9 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         comprobanteService = mock(ComprobanteService.class);
         detalleTimbradoDao = mock(DetalleTimbradoDao.class);
         httpSession = mock(HttpSession.class);
+        comisionService = mock(ama.servicio.ComisionService.class);
 
+        ReflectionTestUtils.setField(controller, "comisionService", comisionService);
         ReflectionTestUtils.setField(controller, "servicioService", servicioService);
         ReflectionTestUtils.setField(controller, "comprobanteService", comprobanteService);
         ReflectionTestUtils.setField(controller, "detalleTimbradoDao", detalleTimbradoDao);
@@ -82,5 +86,33 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(respuesta.getBody()).isEqualTo("La cuenta seleccionada no pertenece a la sucursal.");
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void sinTimbradoSeleccionadoRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConCuentaValida();
+        solicitud.setCodigoComision(3);
+        when(comisionService.encontrar(any())).thenReturn(new ama.dominio.Comision(3));
+        solicitud.setCodigoTimbrado(null);
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo("Seleccione un timbrado para el punto de expedición.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    /** Solicitud que supera las validaciones de cabecera (fecha, cuenta, sucursal, tarifa). */
+    private ComprobanteGuardar solicitudConCuentaValida() {
+        ComprobanteGuardar solicitud = new ComprobanteGuardar();
+        solicitud.setFechaPago(java.time.LocalDate.of(2026, 8, 31));
+        solicitud.setCuentaCorriente("CTA-1");
+        ama.dominio.Servicio propio = new ama.dominio.Servicio("CTA-1");
+        propio.setSucursal(new Sucursal(1));
+        ama.dominio.Categoria categoria = new ama.dominio.Categoria(5);
+        categoria.setTarifa(10000d);
+        propio.setCategoria(categoria);
+        when(servicioService.encontrar("CTA-1", 1)).thenReturn(propio);
+        return solicitud;
     }
 }
