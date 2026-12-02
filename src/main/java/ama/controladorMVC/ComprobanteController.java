@@ -356,21 +356,10 @@ public class ComprobanteController {
         } else if (comprobanteRequest.getDetallePago() == null || comprobanteRequest.getDetallePago().isEmpty()) {
             return ResponseEntity.badRequest().body("Agregue al menos un medio de pago.");
         }
-        Map<Integer, DetallePago> pagosConsolidados = new LinkedHashMap<>();
-        for (DetallePago pago : comprobanteRequest.getDetallePago()) {
-            if (pago.getDetallePagoPK() == null || pago.getDetallePagoPK().getCodigoMetodoPago() == null
-                    || pago.getImporte() == null || pago.getImporte() <= 0) {
-                return ResponseEntity.badRequest().body("Existe un medio de pago incompleto o inválido.");
-            }
-            Integer codigoMetodo = pago.getDetallePagoPK().getCodigoMetodoPago();
-            DetallePago existente = pagosConsolidados.get(codigoMetodo);
-            if (existente == null) {
-                pagosConsolidados.put(codigoMetodo, pago);
-            } else {
-                existente.setImporte(existente.getImporte() + pago.getImporte());
-            }
+        if (hayMedioDePagoInvalido(comprobanteRequest.getDetallePago())) {
+            return ResponseEntity.badRequest().body("Existe un medio de pago incompleto o inválido.");
         }
-        comprobanteRequest.setDetallePago(new ArrayList<>(pagosConsolidados.values()));
+        comprobanteRequest.setDetallePago(consolidarPorMetodo(comprobanteRequest.getDetallePago()));
 
         double totalImporte = comprobanteRequest.getDetallePago()
                 .stream()
@@ -488,6 +477,34 @@ public class ComprobanteController {
             return "La cuenta no tiene una categoría con tarifa válida.";
         }
         return null;
+    }
+
+    /**
+     * Indica si algún medio de pago está incompleto: sin método, o con importe nulo o no positivo.
+     * Predicado puro.
+     */
+    private boolean hayMedioDePagoInvalido(List<DetallePago> pagos) {
+        return pagos.stream().anyMatch(pago ->
+                pago.getDetallePagoPK() == null || pago.getDetallePagoPK().getCodigoMetodoPago() == null
+                        || pago.getImporte() == null || pago.getImporte() <= 0);
+    }
+
+    /**
+     * Agrupa los medios de pago por método: un único pago por método, con la suma de sus importes.
+     * Conserva el orden de primera aparición. Se asume validado con hayMedioDePagoInvalido.
+     */
+    private List<DetallePago> consolidarPorMetodo(List<DetallePago> pagos) {
+        Map<Integer, DetallePago> porMetodo = new LinkedHashMap<>();
+        for (DetallePago pago : pagos) {
+            Integer codigoMetodo = pago.getDetallePagoPK().getCodigoMetodoPago();
+            DetallePago existente = porMetodo.get(codigoMetodo);
+            if (existente == null) {
+                porMetodo.put(codigoMetodo, pago);
+            } else {
+                existente.setImporte(existente.getImporte() + pago.getImporte());
+            }
+        }
+        return new ArrayList<>(porMetodo.values());
     }
 
     /**

@@ -35,6 +35,7 @@ class ComprobanteControllerGuardarCaracterizacionTest {
     private HttpSession httpSession;
     private ama.servicio.ComisionService comisionService;
     private ama.servicio.TipoComprobanteService tipoComprobanteService;
+    private ama.servicio.ParametroService parametroService;
 
     @org.junit.jupiter.api.BeforeEach
     void prepararControlador() {
@@ -46,6 +47,8 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         comisionService = mock(ama.servicio.ComisionService.class);
         tipoComprobanteService = mock(ama.servicio.TipoComprobanteService.class);
 
+        parametroService = mock(ama.servicio.ParametroService.class);
+        ReflectionTestUtils.setField(controller, "parametroService", parametroService);
         ReflectionTestUtils.setField(controller, "comisionService", comisionService);
         ReflectionTestUtils.setField(controller, "tipoComprobanteService", tipoComprobanteService);
         ReflectionTestUtils.setField(controller, "servicioService", servicioService);
@@ -190,6 +193,53 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void medioDePagoIncompletoRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        ama.dominio.DetallePago sinImporte = new ama.dominio.DetallePago();
+        sinImporte.setDetallePagoPK(ama.dominio.DetallePagoPK.builder().codigoMetodoPago(1).build());
+        sinImporte.setImporte(0d); // importe no positivo: incompleto
+        solicitud.setDetallePago(new java.util.ArrayList<>(java.util.List.of(sinImporte)));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo("Existe un medio de pago incompleto o inválido.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void pagosDelMismoMetodoSeSumanAntesDeValidarElTotal() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        ama.dominio.DetallePago primero = pago(1, 1000d);
+        ama.dominio.DetallePago segundo = pago(1, 500d);
+        solicitud.setDetallePago(new java.util.ArrayList<>(java.util.List.of(primero, segundo)));
+        // Se fija solo la consolidación: que el mismo método se suma en un único pago.
+        // El resto del flujo puede fallar más adelante; lo que se verifica es el consolidado.
+        controller.guardarComprobante(solicitud);
+
+        assertThat(solicitud.getDetallePago()).hasSize(1);
+        assertThat(solicitud.getDetallePago().get(0).getImporte()).isEqualTo(1500d);
+    }
+
+    private ama.dominio.DetallePago pago(int codigoMetodo, double importe) {
+        ama.dominio.DetallePago pago = new ama.dominio.DetallePago();
+        pago.setDetallePagoPK(ama.dominio.DetallePagoPK.builder().codigoMetodoPago(codigoMetodo).build());
+        pago.setImporte(importe);
+        return pago;
+    }
+
+    /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
+    private ComprobanteGuardar solicitudHastaMediosDePago() {
+        ComprobanteGuardar solicitud = solicitudConComisionValida();
+        solicitud.setCodigoSerie(0);
+        solicitud.setNumeroComprobante(125);
+        solicitud.setCantidadPago(1);
+        when(detalleTimbradoDao.findById(any())).thenReturn(
+                java.util.Optional.of(detalleTimbradoHabilitado()));
+        return solicitud;
+    }
+
     /** Solicitud que supera cabecera y comisión, para llegar al bloque de timbrado. */
     private ComprobanteGuardar solicitudConComisionValida() {
         ComprobanteGuardar solicitud = solicitudConCuentaValida();
@@ -209,9 +259,16 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         ama.dominio.DetalleTimbrado detalle = new ama.dominio.DetalleTimbrado();
         detalle.setEstado(new ama.dominio.Estado(1));
         detalle.setSerie(new ama.dominio.Serie(0));
+        ama.dominio.PuntoExpedicion punto = new ama.dominio.PuntoExpedicion();
+        punto.setSucursal(new Sucursal(1));
+        punto.setNombrePuntoExpedicion("001");
+        detalle.setPuntoExpedicion(punto);
         detalle.setTimbrado(new ama.dominio.Timbrado(10));
         detalle.getTimbrado().setEstado(new ama.dominio.Estado(1));
         detalle.getTimbrado().setNumeroTimbrado(12345678);
+        // Vigencia que incluye la fecha actual, para no caer en el control de vigencia.
+        detalle.getTimbrado().setFechaInicio(java.sql.Date.valueOf(java.time.LocalDate.now().minusYears(1)));
+        detalle.getTimbrado().setFechaFin(java.sql.Date.valueOf(java.time.LocalDate.now().plusYears(1)));
         return detalle;
     }
 
@@ -222,6 +279,7 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         solicitud.setCuentaCorriente("CTA-1");
         ama.dominio.Servicio propio = new ama.dominio.Servicio("CTA-1");
         propio.setSucursal(new Sucursal(1));
+        propio.setFechaInicio(java.time.LocalDate.of(2026, 1, 1)); // base de pagoHasta
         ama.dominio.Categoria categoria = new ama.dominio.Categoria(5);
         categoria.setTarifa(10000d);
         propio.setCategoria(categoria);
