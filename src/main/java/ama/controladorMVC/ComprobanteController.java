@@ -382,8 +382,9 @@ public class ComprobanteController {
         Comprobante comprobante = construirComprobante(comprobanteRequest, comprobantePK, comision,
                 servicioFacturado, datosPagopago, timbradoVigente, inicioVigencia, finVigencia,
                 establecimientoFiscal, puntoExpedicionFiscal, serieFiscal, comprobanteAnulado);
-        if (validarComprobate(comprobante).getStatusCode() != HttpStatus.OK) {
-            return validarComprobate(comprobante);
+        ResponseEntity<?> resultadoValidacion = validarComprobate(comprobante);
+        if (resultadoValidacion.getStatusCode() != HttpStatus.OK) {
+            return resultadoValidacion;
         }
         if (autoimpresor) {
             try {
@@ -397,6 +398,15 @@ public class ComprobanteController {
                 return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
             }
         }
+        return guardarYAuditar(comprobante, comprobantePK, autoimpresor);
+    }
+
+    /**
+     * Persiste el comprobante y registra la auditoría de emisión.
+     * Devuelve 200 con el número si guarda, o 500 si la transacción hizo rollback.
+     */
+    private ResponseEntity<?> guardarYAuditar(Comprobante comprobante, ComprobantePK comprobantePK,
+            boolean autoimpresor) {
         try {
             comprobanteService.guardar(comprobante);
             auditoriaComprobanteService.registrar("EMISION", comprobantePK,
@@ -408,7 +418,6 @@ public class ComprobanteController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Error al guardar factura: " + e.getMostSpecificCause().getMessage());
         }
-
     }
 
     /**
