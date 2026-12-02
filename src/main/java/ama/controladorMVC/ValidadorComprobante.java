@@ -129,6 +129,27 @@ final class ValidadorComprobante {
         return null;
     }
 
+    /**
+     * Indica si algún medio de pago está incompleto: sin método, o con importe nulo o no positivo.
+     * Predicado puro.
+     */
+    static boolean hayMedioDePagoInvalido(java.util.List<ama.dominio.DetallePago> pagos) {
+        return pagos.stream().anyMatch(pago ->
+                pago.getDetallePagoPK() == null || pago.getDetallePagoPK().getCodigoMetodoPago() == null
+                        || pago.getImporte() == null || pago.getImporte() <= 0);
+    }
+
+    /**
+     * Etapa 6: cada medio de pago debe tener método, e importe positivo. No muta el request:
+     * la consolidación por método ocurre después, en el controlador.
+     */
+    String mediosDePago(ComprobanteGuardar request) {
+        if (ValidadorComprobante.hayMedioDePagoInvalido(request.getDetallePago())) {
+            return "Existe un medio de pago incompleto o inválido.";
+        }
+        return null;
+    }
+
     /** Serie que corresponde al detalle de timbrado, o 0 si no tiene. Predicado puro. */
     static Integer serieConfigurada(DetalleTimbrado detalle) {
         return detalle == null || detalle.getSerie() == null ? 0 : detalle.getSerie().getCodigoSerie();

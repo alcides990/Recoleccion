@@ -328,8 +328,9 @@ public class ComprobanteController {
             comprobanteRequest.setDetallePago(new ArrayList<>());
             comprobanteRequest.setRecargoPago(0D);
         }
-        if (hayMedioDePagoInvalido(comprobanteRequest.getDetallePago())) {
-            return ResponseEntity.badRequest().body("Existe un medio de pago incompleto o inválido.");
+        String errorMedios = validador.mediosDePago(comprobanteRequest);
+        if (errorMedios != null) {
+            return ResponseEntity.badRequest().body(errorMedios);
         }
         comprobanteRequest.setDetallePago(consolidarPorMetodo(comprobanteRequest.getDetallePago()));
 
@@ -412,16 +413,6 @@ public class ComprobanteController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Error al guardar factura: " + e.getMostSpecificCause().getMessage());
         }
-    }
-
-    /**
-     * Indica si algún medio de pago está incompleto: sin método, o con importe nulo o no positivo.
-     * Predicado puro.
-     */
-    private boolean hayMedioDePagoInvalido(List<DetallePago> pagos) {
-        return pagos.stream().anyMatch(pago ->
-                pago.getDetallePagoPK() == null || pago.getDetallePagoPK().getCodigoMetodoPago() == null
-                        || pago.getImporte() == null || pago.getImporte() <= 0);
     }
 
     /**
