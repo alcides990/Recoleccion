@@ -1,6 +1,8 @@
 package ama.controladorMVC;
 
 import ama.dominio.ComprobanteGuardar;
+import ama.dominio.ComprobantePK;
+import ama.dominio.PuntoExpedicionPK;
 import ama.dominio.Sucursal;
 import ama.dominio.UsuarioSistema;
 import ama.servicio.ServicioService;
@@ -227,6 +229,61 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         pago.setDetallePagoPK(ama.dominio.DetallePagoPK.builder().codigoMetodoPago(codigoMetodo).build());
         pago.setImporte(importe);
         return pago;
+    }
+
+    @Test
+    void numeroManualFueraDeLimiteRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        solicitud.setNumeroComprobante(10_000_000); // por encima de 9.999.999
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo("Ingrese un número válido para el comprobante manual.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void numeroFueraDelRangoAutorizadoRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        ama.dominio.DetalleTimbrado detalle = detalleTimbradoHabilitado();
+        detalle.setNumeroDesde(100);
+        detalle.setNumeroHasta(200);
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.of(detalle));
+        solicitud.setNumeroComprobante(500); // dentro de 1..9.999.999 pero fuera de 100..200
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody().toString()).startsWith(
+                "El número del comprobante está fuera del rango autorizado");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void comprobanteYaRegistradoRechazaConConflict() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        ComprobantePK clave = ComprobantePK.builder()
+                .numeroComprobante(125)
+                .codigoTipoComprobante(1)
+                .puntoExpedicionPK(PuntoExpedicionPK.builder()
+                        .codigoSucursal(1).codigoPuntoExpedicion(2).build())
+                .codigoSerie(0)
+                .build();
+        ama.dominio.Comprobante existente = new ama.dominio.Comprobante();
+        existente.setComprobantePK(clave);
+        existente.setFechaPago(java.time.LocalDate.of(2026, 8, 1));
+        ama.dominio.Servicio servicio = new ama.dominio.Servicio("CTA-1");
+        servicio.setUsuario(new ama.dominio.Usuario(7));
+        servicio.getUsuario().setNombre("Ana");
+        servicio.getUsuario().setApellido("Pérez");
+        existente.setServicio(servicio);
+        when(comprobanteService.findById(any())).thenReturn(java.util.Optional.of(existente));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(respuesta.getBody().toString()).contains("Este comprobante ya fue registrado");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
     }
 
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */

@@ -309,16 +309,9 @@ public class ComprobanteController {
                 ? null
                 : valorFiscal(detalleTimbrado.getSerie().getSerie(),
                         comprobanteRequest.getCodigoSerie());
-        if (!autoimpresor && (comprobanteRequest.getNumeroComprobante() == null
-                || comprobanteRequest.getNumeroComprobante() < 1
-                || comprobanteRequest.getNumeroComprobante() > 9_999_999)) {
-            return ResponseEntity.badRequest().body("Ingrese un número válido para el comprobante manual.");
-        }
-        if (!autoimpresor && !numeroDentroDelRangoDetalle(
-                comprobanteRequest.getNumeroComprobante(), detalleTimbrado)) {
-            return ResponseEntity.badRequest().body("El número del comprobante está fuera del rango autorizado "
-                    + "para el detalle de timbrado (" + detalleTimbrado.getNumeroDesde()
-                    + " a " + detalleTimbrado.getNumeroHasta() + ").");
+        String errorNumeracion = errorDeNumeracionManual(comprobanteRequest, detalleTimbrado, autoimpresor);
+        if (errorNumeracion != null) {
+            return ResponseEntity.badRequest().body(errorNumeracion);
         }
         // En autoimpresor este valor es solamente provisional para validar el objeto.
         // El número fiscal se reserva al final, después de superar todas las validaciones.
@@ -475,6 +468,29 @@ public class ComprobanteController {
                 || servicioFacturado.getCategoria().getTarifa() == null
                 || servicioFacturado.getCategoria().getTarifa() <= 0) {
             return "La cuenta no tiene una categoría con tarifa válida.";
+        }
+        return null;
+    }
+
+    /**
+     * Valida la numeración manual: número entre 1 y 9.999.999 y dentro del rango autorizado
+     * del detalle de timbrado. Devuelve el mensaje de error, o null si es válida.
+     * En autoimpresor no aplica (el número lo asigna el numerador). No modifica el request.
+     */
+    private String errorDeNumeracionManual(ComprobanteGuardar comprobanteRequest,
+            DetalleTimbrado detalleTimbrado, boolean autoimpresor) {
+        if (autoimpresor) {
+            return null;
+        }
+        if (comprobanteRequest.getNumeroComprobante() == null
+                || comprobanteRequest.getNumeroComprobante() < 1
+                || comprobanteRequest.getNumeroComprobante() > 9_999_999) {
+            return "Ingrese un número válido para el comprobante manual.";
+        }
+        if (!numeroDentroDelRangoDetalle(comprobanteRequest.getNumeroComprobante(), detalleTimbrado)) {
+            return "El número del comprobante está fuera del rango autorizado "
+                    + "para el detalle de timbrado (" + detalleTimbrado.getNumeroDesde()
+                    + " a " + detalleTimbrado.getNumeroHasta() + ").";
         }
         return null;
     }
