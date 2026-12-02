@@ -359,6 +359,21 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void timbradoSinNumeroFiscalRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConComisionValida();
+        ama.dominio.DetalleTimbrado detalle = detalleTimbradoHabilitado();
+        detalle.getTimbrado().setNumeroTimbrado(null); // sin número fiscal configurado
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.of(detalle));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo(
+                "El timbrado seleccionado no tiene número fiscal configurado.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
     private ComprobanteGuardar solicitudHastaMediosDePago() {
         ComprobanteGuardar solicitud = solicitudConComisionValida();

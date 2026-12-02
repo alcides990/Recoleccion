@@ -295,7 +295,7 @@ public class ComprobanteController {
         if (timbradoFueraDeVigencia(timbradoVigente, hoy, inicioVigencia, finVigencia)) {
             return ResponseEntity.badRequest().body("El timbrado seleccionado no está activo o está fuera de vigencia.");
         }
-        if (timbradoVigente.getNumeroTimbrado() == null) {
+        if (timbradoSinNumeroFiscal(timbradoVigente)) {
             return ResponseEntity.badRequest().body("El timbrado seleccionado no tiene número fiscal configurado.");
         }
         String establecimientoFiscal = valorFiscal(
@@ -575,6 +575,13 @@ public class ComprobanteController {
                 || detalleTimbrado.getEstado() == null || detalleTimbrado.getEstado().getCodigoEstado() != 1
                 || (!autoimpresor && detalleTimbrado.getSerie() == null)
                 || !serieConfigurada.equals(serieSolicitada);
+    }
+
+    /**
+     * Indica si el timbrado no tiene número fiscal configurado. Predicado puro.
+     */
+    private boolean timbradoSinNumeroFiscal(Timbrado timbrado) {
+        return timbrado.getNumeroTimbrado() == null;
     }
 
     /**
