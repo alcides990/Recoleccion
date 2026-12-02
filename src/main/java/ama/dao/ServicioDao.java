@@ -106,11 +106,6 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
             SELECT s FROM Servicio s
             JOIN FETCH s.usuario u
             JOIN FETCH s.categoria cat
-            JOIN FETCH s.manzana m
-            JOIN FETCH m.zona z
-            JOIN FETCH z.cobrador cob
-            JOIN FETCH m.sucursal suc
-            JOIN FETCH suc.ciudad
             JOIN FETCH s.estado est
             WHERE s.sucursal.codigoSucursal = :codigoSucursal
               AND (LOWER(s.cuentaCorriente) LIKE LOWER(CONCAT('%', :filtro, '%'))

@@ -47,12 +47,30 @@ class ImplServicioBusquedaCaracterizacionTest {
         org.hibernate.stat.Statistics est = sesion.getSessionFactory().getStatistics();
         est.setStatisticsEnabled(true);
         est.clear();
+        // Capturar el SQL real de cada sentencia ejecutada durante la búsqueda.
+        java.util.List<String> sentencias = new java.util.ArrayList<>();
+        org.hibernate.stat.Statistics ignorado = est;
+        System.setProperty("hibernate.show_sql", "true");
         Page<Servicio> pagina = servicioService.buscarPorSucursal(PageRequest.of(0, 10), 1, "Paola");
         pagina.getContent().forEach(s -> s.getUsuario().getNombre());
         System.out.println("MEDICION buscarPorSucursal consultas=" + est.getPrepareStatementCount()
                 + " entidades=" + est.getEntityLoadCount()
                 + " colecciones=" + est.getCollectionLoadCount()
                 + " filas=" + pagina.getNumberOfElements());
+    }
+
+    @Test
+    void medirSoloConstruccionDePaginaSinTotal() {
+        org.hibernate.Session sesion = entityManager.unwrap(org.hibernate.Session.class);
+        org.hibernate.stat.Statistics est = sesion.getSessionFactory().getStatistics();
+        est.setStatisticsEnabled(true);
+        est.clear();
+        Page<Servicio> pagina = servicioService.buscarPorSucursal(PageRequest.of(0, 10), 1, "Paola");
+        long alConstruir = est.getPrepareStatementCount();
+        long totalLeido = pagina.getTotalElements();
+        long alLeerTotal = est.getPrepareStatementCount();
+        System.out.println("MEDICION_PAGINA alConstruir=" + alConstruir
+                + " tras_getTotalElements=" + alLeerTotal + " total=" + totalLeido);
     }
 
     @Test
@@ -85,6 +103,35 @@ class ImplServicioBusquedaCaracterizacionTest {
         Page<Servicio> pagina = servicioService.listarPorSucursal(PageRequest.of(0, 1), 1);
 
         assertThat(pagina.getTotalElements()).isEqualTo(totalSucursal);
+    }
+
+    @Test
+    void filasDeLaBusquedaTraenLosCamposQueMuestraLaTabla() {
+        // La tabla muestra cuenta, usuario, fecha, ocupado, categoría y estado.
+        // Esta prueba fija que esos campos llegan completos, para poder quitar joins no usados.
+        Page<Servicio> pagina = servicioService.buscarPorSucursal(PageRequest.of(0, 100), 1, "Paola");
+
+        assertThat(pagina.getContent()).isNotEmpty();
+        assertThat(pagina.getContent()).allSatisfy(servicio -> {
+            assertThat(servicio.getCuentaCorriente()).isNotBlank();
+            assertThat(servicio.getUsuario()).isNotNull();
+            assertThat(servicio.getUsuario().getNombre()).isNotBlank();
+            assertThat(servicio.getCategoria()).isNotNull();
+            assertThat(servicio.getCategoria().getTarifa()).isNotNull();
+            assertThat(servicio.getEstado()).isNotNull();
+        });
+    }
+
+    @Test
+    void elTotalDeLaBusquedaEsDeCoincidenciasNoDeLaSucursal() {
+        // El countQuery filtra igual que la consulta principal: el total de una búsqueda
+        // debe ser el de coincidencias, y menor que el de la sucursal completa.
+        long totalSucursal = servicioService.contarPorSucursal(1);
+        Page<Servicio> busqueda = servicioService.buscarPorSucursal(
+                PageRequest.of(0, 100), 1, "Paola");
+
+        assertThat(busqueda.getTotalElements()).isGreaterThan(0);
+        assertThat(busqueda.getTotalElements()).isLessThan(totalSucursal);
     }
 
     @Test
