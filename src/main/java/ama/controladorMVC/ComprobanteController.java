@@ -387,18 +387,33 @@ public class ComprobanteController {
             return resultadoValidacion;
         }
         if (autoimpresor) {
-            try {
-                int numeroFiscal = numeradorAutoimpresorService.reservar(
-                        detalleTimbrado, comprobanteRequest.getCodigoTipoComprobante());
-                comprobanteRequest.setNumeroComprobante(numeroFiscal);
-                comprobantePK.setNumeroComprobante(numeroFiscal);
-                comprobante.getDetallePago().forEach(pago ->
-                        pago.getDetallePagoPK().setNumeroComprobante(numeroFiscal));
-            } catch (IllegalArgumentException | IllegalStateException ex) {
-                return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
+            ResponseEntity<?> errorReserva = reservarNumeroAutoimpresor(
+                    comprobanteRequest, detalleTimbrado, comprobante, comprobantePK);
+            if (errorReserva != null) {
+                return errorReserva;
             }
         }
         return guardarYAuditar(comprobante, comprobantePK, autoimpresor);
+    }
+
+    /**
+     * Reserva el número fiscal del autoimpresor y lo aplica a la solicitud, a la clave y a
+     * cada medio de pago. Devuelve null si la reserva fue bien, o 409 con el motivo si el
+     * numerador no puede reservar (en ese caso no se debe guardar).
+     */
+    private ResponseEntity<?> reservarNumeroAutoimpresor(ComprobanteGuardar comprobanteRequest,
+            DetalleTimbrado detalleTimbrado, Comprobante comprobante, ComprobantePK comprobantePK) {
+        try {
+            int numeroFiscal = numeradorAutoimpresorService.reservar(
+                    detalleTimbrado, comprobanteRequest.getCodigoTipoComprobante());
+            comprobanteRequest.setNumeroComprobante(numeroFiscal);
+            comprobantePK.setNumeroComprobante(numeroFiscal);
+            comprobante.getDetallePago().forEach(pago ->
+                    pago.getDetallePagoPK().setNumeroComprobante(numeroFiscal));
+            return null;
+        } catch (IllegalArgumentException | IllegalStateException ex) {
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ex.getMessage());
+        }
     }
 
     /**

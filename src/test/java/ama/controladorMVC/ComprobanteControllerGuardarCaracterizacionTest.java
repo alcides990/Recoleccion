@@ -338,6 +338,27 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService).guardar(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void autoimpresorConNumeradorAgotadoRechazaConConflictYNoGuarda() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        ama.dominio.DetalleTimbrado detalle = detalleTimbradoHabilitado();
+        detalle.setModoEmision("AUTOIMPRESOR");
+        detalle.setSerie(null);
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.of(detalle));
+        ama.dominio.TipoComprobante tipo = new ama.dominio.TipoComprobante(1);
+        tipo.setNombreTipoComprobante("AUTOIMPRESOR");
+        when(tipoComprobanteService.encontrar(any())).thenReturn(tipo);
+        when(numerador.reservar(any(), any()))
+                .thenThrow(new IllegalStateException("No quedan números disponibles."));
+        solicitud.setDetallePago(new java.util.ArrayList<>(java.util.List.of(pago(1, 1000d))));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(respuesta.getBody()).isEqualTo("No quedan números disponibles.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
     private ComprobanteGuardar solicitudHastaMediosDePago() {
         ComprobanteGuardar solicitud = solicitudConComisionValida();
