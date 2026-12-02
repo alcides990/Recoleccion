@@ -38,6 +38,7 @@ class ComprobanteControllerGuardarCaracterizacionTest {
     private ama.servicio.ComisionService comisionService;
     private ama.servicio.TipoComprobanteService tipoComprobanteService;
     private ama.servicio.ParametroService parametroService;
+    private ama.servicio.NumeradorAutoimpresorService numerador;
     @org.junit.jupiter.api.BeforeEach
     void prepararControlador() {
         controller = new ComprobanteController();
@@ -49,6 +50,8 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         tipoComprobanteService = mock(ama.servicio.TipoComprobanteService.class);
 
         parametroService = mock(ama.servicio.ParametroService.class);
+        numerador = mock(ama.servicio.NumeradorAutoimpresorService.class);
+        ReflectionTestUtils.setField(controller, "numeradorAutoimpresorService", numerador);
         ReflectionTestUtils.setField(controller, "parametroService", parametroService);
         ReflectionTestUtils.setField(controller, "comisionService", comisionService);
         ReflectionTestUtils.setField(controller, "tipoComprobanteService", tipoComprobanteService);
@@ -58,8 +61,6 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         ReflectionTestUtils.setField(controller, "httpSession", httpSession);
         ReflectionTestUtils.setField(controller, "auditoriaComprobanteService",
                 mock(AuditoriaComprobanteService.class));
-        ReflectionTestUtils.setField(controller, "numeradorAutoimpresorService",
-                mock(NumeradorAutoimpresorService.class));
 
         UsuarioSistema usuario = new UsuarioSistema(7);
         usuario.setSucursal(new Sucursal(1));
@@ -315,6 +316,26 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService, org.mockito.Mockito.times(2)).guardar(captor.capture());
         assertThat(captor.getAllValues().get(0).getEstado().getCodigoEstado()).isEqualTo(1);
         assertThat(captor.getAllValues().get(1).getEstado().getCodigoEstado()).isEqualTo(3);
+    }
+
+    @Test
+    void autoimpresorUsaElNumeroReservadoParaGuardar() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        ama.dominio.DetalleTimbrado detalle = detalleTimbradoHabilitado();
+        detalle.setModoEmision("AUTOIMPRESOR");
+        detalle.setSerie(null);
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.of(detalle));
+        ama.dominio.TipoComprobante tipo = new ama.dominio.TipoComprobante(1);
+        tipo.setNombreTipoComprobante("AUTOIMPRESOR");
+        when(tipoComprobanteService.encontrar(any())).thenReturn(tipo);
+        when(numerador.reservar(any(), any())).thenReturn(777);
+        solicitud.setDetallePago(new java.util.ArrayList<>(java.util.List.of(pago(1, 1000d))));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(respuesta.getBody().toString()).contains("0000777");
+        verify(comprobanteService).guardar(org.mockito.ArgumentMatchers.any());
     }
 
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
