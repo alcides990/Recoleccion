@@ -91,6 +91,28 @@ final class ValidadorComprobante {
                 || !serieConfigurada.equals(serieSolicitada);
     }
 
+    /**
+     * Etapa 4: en modo manual, el número debe estar entre 1 y 9.999.999 y dentro del rango
+     * autorizado del detalle. En autoimpresor no aplica: el número lo asigna el numerador.
+     * No muta el request.
+     */
+    String numeracion(ComprobanteGuardar request, DetalleTimbrado detalle, boolean autoimpresor) {
+        if (autoimpresor) {
+            return null;
+        }
+        Integer numero = request.getNumeroComprobante();
+        if (numero == null || numero < 1 || numero > 9_999_999) {
+            return "Ingrese un número válido para el comprobante manual.";
+        }
+        int desde = detalle.getNumeroDesde() == null ? 1 : detalle.getNumeroDesde();
+        int hasta = detalle.getNumeroHasta() == null ? 9_999_999 : detalle.getNumeroHasta();
+        if (numero < desde || numero > hasta) {
+            return "El número del comprobante está fuera del rango autorizado para el detalle de timbrado ("
+                    + detalle.getNumeroDesde() + " a " + detalle.getNumeroHasta() + ").";
+        }
+        return null;
+    }
+
     /** Serie que corresponde al detalle de timbrado, o 0 si no tiene. Predicado puro. */
     static Integer serieConfigurada(DetalleTimbrado detalle) {
         return detalle == null || detalle.getSerie() == null ? 0 : detalle.getSerie().getCodigoSerie();

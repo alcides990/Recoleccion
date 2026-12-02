@@ -386,6 +386,27 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         assertThat(solicitud.getCodigoSerie()).isEqualTo(0);
     }
 
+    @Test
+    void autoimpresorSinNumeroLlegaALaReservaConNumeroProvisional() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        solicitud.setNumeroComprobante(null); // autoimpresor no pide número: se usa uno provisional
+        ama.dominio.DetalleTimbrado detalle = detalleTimbradoHabilitado();
+        detalle.setModoEmision("AUTOIMPRESOR");
+        detalle.setSerie(null);
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.of(detalle));
+        ama.dominio.TipoComprobante tipo = new ama.dominio.TipoComprobante(1);
+        tipo.setNombreTipoComprobante("AUTOIMPRESOR");
+        when(tipoComprobanteService.encontrar(any())).thenReturn(tipo);
+        when(numerador.reservar(any(), any())).thenReturn(777);
+        solicitud.setDetallePago(new java.util.ArrayList<>(java.util.List.of(pago(1, 1000d))));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        // Si el número provisional no fuera válido, el flujo no llegaría a la reserva.
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.OK);
+        verify(numerador).reservar(any(), any());
+    }
+
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
     private ComprobanteGuardar solicitudHastaMediosDePago() {
         ComprobanteGuardar solicitud = solicitudConComisionValida();

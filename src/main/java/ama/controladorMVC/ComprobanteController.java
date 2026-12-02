@@ -289,7 +289,7 @@ public class ComprobanteController {
                 ? null
                 : valorFiscal(detalleTimbrado.getSerie().getSerie(),
                         comprobanteRequest.getCodigoSerie());
-        String errorNumeracion = errorDeNumeracionManual(comprobanteRequest, detalleTimbrado, autoimpresor);
+        String errorNumeracion = validador.numeracion(comprobanteRequest, detalleTimbrado, autoimpresor);
         if (errorNumeracion != null) {
             return ResponseEntity.badRequest().body(errorNumeracion);
         }
@@ -413,29 +413,6 @@ public class ComprobanteController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body("Error al guardar factura: " + e.getMostSpecificCause().getMessage());
         }
-    }
-
-    /**
-     * Valida la numeración manual: número entre 1 y 9.999.999 y dentro del rango autorizado
-     * del detalle de timbrado. Devuelve el mensaje de error, o null si es válida.
-     * En autoimpresor no aplica (el número lo asigna el numerador). No modifica el request.
-     */
-    private String errorDeNumeracionManual(ComprobanteGuardar comprobanteRequest,
-            DetalleTimbrado detalleTimbrado, boolean autoimpresor) {
-        if (autoimpresor) {
-            return null;
-        }
-        if (comprobanteRequest.getNumeroComprobante() == null
-                || comprobanteRequest.getNumeroComprobante() < 1
-                || comprobanteRequest.getNumeroComprobante() > 9_999_999) {
-            return "Ingrese un número válido para el comprobante manual.";
-        }
-        if (!numeroDentroDelRangoDetalle(comprobanteRequest.getNumeroComprobante(), detalleTimbrado)) {
-            return "El número del comprobante está fuera del rango autorizado "
-                    + "para el detalle de timbrado (" + detalleTimbrado.getNumeroDesde()
-                    + " a " + detalleTimbrado.getNumeroHasta() + ").";
-        }
-        return null;
     }
 
     /**
@@ -653,11 +630,6 @@ public class ComprobanteController {
         return detalleTimbradoDao.findById(detalleId).map(DetalleTimbrado::esAutoimpresor).orElse(false);
     }
 
-    private boolean numeroDentroDelRangoDetalle(Integer numeroComprobante, DetalleTimbrado detalleTimbrado) {
-        int desde = detalleTimbrado.getNumeroDesde() == null ? 1 : detalleTimbrado.getNumeroDesde();
-        int hasta = detalleTimbrado.getNumeroHasta() == null ? 9_999_999 : detalleTimbrado.getNumeroHasta();
-        return numeroComprobante >= desde && numeroComprobante <= hasta;
-    }
 
     private String valorFiscal(String valorConfigurado, Integer codigoInterno) {
         if (valorConfigurado != null && !valorConfigurado.isBlank()) {
