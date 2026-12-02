@@ -379,38 +379,9 @@ public class ComprobanteController {
         CalcularPago datosPagopago = new CalcularPago(comprobanteRequest);
         datosPagopago.setTotalImporte(totalImporte);
 
-        Comprobante comprobante = Comprobante.builder()
-                .comprobantePK(comprobantePK)
-                .razonSocial(comprobanteRequest.getRazonSocial())
-                .cobrador(new Cobrador(comprobanteRequest.getCodigoCobrador()))
-                .comision(comision)
-                .condicionVenta(new CondicionVenta(comprobanteRequest.getCodigoCondicionVenta()))
-                .categoria(new Categoria(comprobanteRequest.getCodigoCategoria()))
-                .tarifa(comprobanteRequest.getTarifa())
-                .cantidadDeuda(comprobanteRequest.getCantidadDeuda())
-                .cantidadPago(comprobanteRequest.getCantidadPago())
-                .recargo(comprobanteRequest.getRecargoPago())
-                .saldo(datosPagopago.getSaldo())
-                .totalImporte(datosPagopago.getTotalImporte())
-                .fechaPago(comprobanteRequest.getFechaPago())
-                .periodoPago(datosPagopago.getPeriodoPago())
-                .pagoHasta(datosPagopago.getPagoHasta())
-                .cuentaCorriente(servicioFacturado.getCuentaCorriente())
-                .establecimientoFiscal(establecimientoFiscal)
-                .puntoExpedicionFiscal(puntoExpedicionFiscal)
-                .numeroTimbradoFiscal(String.valueOf(timbradoVigente.getNumeroTimbrado()))
-                .inicioVigenciaFiscal(inicioVigencia)
-                .finVigenciaFiscal(finVigencia)
-                .serieFiscal(serieFiscal)
-                .servicio(servicioFacturado)
-                .usuario(new Usuario(comprobanteRequest.getCodigoUsuario()))
-                .estado(
-                        comprobanteAnulado ? new Estado(3) : new Estado(1)
-                )
-                .timbrado(new Timbrado(comprobanteRequest.getCodigoTimbrado()))
-                .usuarioSistema(getUserSession())
-                .detallePago(comprobanteRequest.getDetallePago())
-                .build();
+        Comprobante comprobante = construirComprobante(comprobanteRequest, comprobantePK, comision,
+                servicioFacturado, datosPagopago, timbradoVigente, inicioVigencia, finVigencia,
+                establecimientoFiscal, puntoExpedicionFiscal, serieFiscal, comprobanteAnulado);
         if (validarComprobate(comprobante).getStatusCode() != HttpStatus.OK) {
             return validarComprobate(comprobante);
         }
@@ -500,6 +471,48 @@ public class ComprobanteController {
         return pagos.stream().anyMatch(pago ->
                 pago.getDetallePagoPK() == null || pago.getDetallePagoPK().getCodigoMetodoPago() == null
                         || pago.getImporte() == null || pago.getImporte() <= 0);
+    }
+
+    /**
+     * Arma el objeto Comprobante a partir de datos ya validados y calculados.
+     * No consulta ni guarda nada: solo ensambla. El estado es anulado (3) si no hubo
+     * pago, o activo (1) en otro caso.
+     */
+    private Comprobante construirComprobante(ComprobanteGuardar comprobanteRequest,
+            ComprobantePK comprobantePK, Comision comision, Servicio servicioFacturado,
+            CalcularPago datosPagopago, Timbrado timbradoVigente, LocalDate inicioVigencia,
+            LocalDate finVigencia, String establecimientoFiscal, String puntoExpedicionFiscal,
+            String serieFiscal, boolean comprobanteAnulado) {
+        return Comprobante.builder()
+                .comprobantePK(comprobantePK)
+                .razonSocial(comprobanteRequest.getRazonSocial())
+                .cobrador(new Cobrador(comprobanteRequest.getCodigoCobrador()))
+                .comision(comision)
+                .condicionVenta(new CondicionVenta(comprobanteRequest.getCodigoCondicionVenta()))
+                .categoria(new Categoria(comprobanteRequest.getCodigoCategoria()))
+                .tarifa(comprobanteRequest.getTarifa())
+                .cantidadDeuda(comprobanteRequest.getCantidadDeuda())
+                .cantidadPago(comprobanteRequest.getCantidadPago())
+                .recargo(comprobanteRequest.getRecargoPago())
+                .saldo(datosPagopago.getSaldo())
+                .totalImporte(datosPagopago.getTotalImporte())
+                .fechaPago(comprobanteRequest.getFechaPago())
+                .periodoPago(datosPagopago.getPeriodoPago())
+                .pagoHasta(datosPagopago.getPagoHasta())
+                .cuentaCorriente(servicioFacturado.getCuentaCorriente())
+                .establecimientoFiscal(establecimientoFiscal)
+                .puntoExpedicionFiscal(puntoExpedicionFiscal)
+                .numeroTimbradoFiscal(String.valueOf(timbradoVigente.getNumeroTimbrado()))
+                .inicioVigenciaFiscal(inicioVigencia)
+                .finVigenciaFiscal(finVigencia)
+                .serieFiscal(serieFiscal)
+                .servicio(servicioFacturado)
+                .usuario(new Usuario(comprobanteRequest.getCodigoUsuario()))
+                .estado(comprobanteAnulado ? new Estado(3) : new Estado(1))
+                .timbrado(new Timbrado(comprobanteRequest.getCodigoTimbrado()))
+                .usuarioSistema(getUserSession())
+                .detallePago(comprobanteRequest.getDetallePago())
+                .build();
     }
 
     /**

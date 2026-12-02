@@ -298,6 +298,25 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         assertThat(solicitud.getRecargoPago()).isEqualTo(0d);
     }
 
+    @Test
+    void estadoDelComprobanteEsActivoSiHayPagoYAnuladoSiCantidadCero() {
+        ComprobanteGuardar manual = solicitudHastaMediosDePago();
+        manual.setCantidadPago(1);
+        manual.setDetallePago(new java.util.ArrayList<>(java.util.List.of(pago(1, 1000d))));
+        controller.guardarComprobante(manual);
+
+        ComprobanteGuardar anulado = solicitudHastaMediosDePago();
+        anulado.setCantidadPago(0);
+        anulado.setDetallePago(new java.util.ArrayList<>(java.util.List.of(pago(1, 1000d))));
+        controller.guardarComprobante(anulado);
+
+        org.mockito.ArgumentCaptor<ama.dominio.Comprobante> captor =
+                org.mockito.ArgumentCaptor.forClass(ama.dominio.Comprobante.class);
+        verify(comprobanteService, org.mockito.Mockito.times(2)).guardar(captor.capture());
+        assertThat(captor.getAllValues().get(0).getEstado().getCodigoEstado()).isEqualTo(1);
+        assertThat(captor.getAllValues().get(1).getEstado().getCodigoEstado()).isEqualTo(3);
+    }
+
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
     private ComprobanteGuardar solicitudHastaMediosDePago() {
         ComprobanteGuardar solicitud = solicitudConComisionValida();
