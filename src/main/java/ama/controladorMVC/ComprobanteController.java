@@ -318,16 +318,15 @@ public class ComprobanteController {
                                 + " a nombre de " + nombreUsuario);
             }
         }
-        if (comprobanteRequest.getCantidadPago() == null || comprobanteRequest.getCantidadPago() < 0) {
-            return ResponseEntity.badRequest().body("Ingrese una cantidad de pago válida.");
+        String errorCantidad = validador.cantidadPago(comprobanteRequest);
+        if (errorCantidad != null) {
+            return ResponseEntity.badRequest().body(errorCantidad);
         }
         boolean comprobanteAnulado = comprobanteRequest.getCantidadPago() == 0;
         if (comprobanteAnulado) {
             // Un comprobante sin períodos pagados se registra anulado y no genera movimiento de caja.
             comprobanteRequest.setDetallePago(new ArrayList<>());
             comprobanteRequest.setRecargoPago(0D);
-        } else if (comprobanteRequest.getDetallePago() == null || comprobanteRequest.getDetallePago().isEmpty()) {
-            return ResponseEntity.badRequest().body("Agregue al menos un medio de pago.");
         }
         if (hayMedioDePagoInvalido(comprobanteRequest.getDetallePago())) {
             return ResponseEntity.badRequest().body("Existe un medio de pago incompleto o inválido.");

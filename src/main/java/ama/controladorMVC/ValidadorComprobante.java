@@ -113,6 +113,22 @@ final class ValidadorComprobante {
         return null;
     }
 
+    /**
+     * Etapa 5: la cantidad de pago debe ser un número no negativo. Si es mayor que 0 (no anulado),
+     * debe haber al menos un medio de pago. Cantidad 0 es un comprobante anulado y no exige pagos.
+     * No muta el request: el controlador vacía los pagos después, si corresponde.
+     */
+    String cantidadPago(ComprobanteGuardar request) {
+        if (request.getCantidadPago() == null || request.getCantidadPago() < 0) {
+            return "Ingrese una cantidad de pago válida.";
+        }
+        boolean anulado = request.getCantidadPago() == 0;
+        if (!anulado && (request.getDetallePago() == null || request.getDetallePago().isEmpty())) {
+            return "Agregue al menos un medio de pago.";
+        }
+        return null;
+    }
+
     /** Serie que corresponde al detalle de timbrado, o 0 si no tiene. Predicado puro. */
     static Integer serieConfigurada(DetalleTimbrado detalle) {
         return detalle == null || detalle.getSerie() == null ? 0 : detalle.getSerie().getCodigoSerie();
