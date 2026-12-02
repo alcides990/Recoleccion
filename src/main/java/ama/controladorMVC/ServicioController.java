@@ -140,7 +140,11 @@ public class ServicioController {
         Page<Servicio> pagina = filtro.isBlank()
                 ? servicioServicio.listarPorSucursal(pageable, codigoSucursal)
                 : servicioServicio.buscarPorSucursal(pageable, codigoSucursal, filtro);
-        long total = servicioServicio.contarPorSucursal(codigoSucursal);
+        // Sin filtro, la página ya trae el total de la sucursal: no hace falta un COUNT extra.
+        // Con filtro, el total de la tabla (sin filtrar) sí necesita su propio conteo.
+        long total = filtro.isBlank()
+                ? pagina.getTotalElements()
+                : servicioServicio.contarPorSucursal(codigoSucursal);
         List<Map<String, Object>> filas = pagina.getContent().stream().map(servicio -> {
             Map<String, Object> fila = new LinkedHashMap<>();
             fila.put("cuentaCorriente", servicio.getCuentaCorriente());
