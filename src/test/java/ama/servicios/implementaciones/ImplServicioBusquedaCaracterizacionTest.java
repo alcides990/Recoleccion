@@ -123,6 +123,37 @@ class ImplServicioBusquedaCaracterizacionTest {
     }
 
     @Test
+    void medirConsultasAlLeerLaManzanaDeCadaFila() {
+        org.hibernate.Session sesion = entityManager.unwrap(org.hibernate.Session.class);
+        org.hibernate.stat.Statistics est = sesion.getSessionFactory().getStatistics();
+        est.setStatisticsEnabled(true);
+        est.clear();
+        Page<Servicio> pagina = servicioService.buscarPorSucursal(PageRequest.of(0, 10), 1, "Paola");
+        // Vaciar el contexto para que las manzanas no estén ya cargadas por otra consulta.
+        entityManager.flush();
+        entityManager.clear();
+        Page<Servicio> limpia = servicioService.buscarPorSucursal(PageRequest.of(0, 10), 1, "Paola");
+        long antes = est.getPrepareStatementCount();
+        limpia.getContent().forEach(s -> s.getManzana().getManzanaPK().getNumeroManzana());
+        long despues = est.getPrepareStatementCount();
+        System.out.println("MEDICION_MANZANA filas=" + pagina.getNumberOfElements()
+                + " consultas_extra_al_leer_manzana=" + (despues - antes));
+    }
+
+    @Test
+    void filasDeLaBusquedaTraenLaManzanaQueUsaFacturacionMovil() {
+        // FacturacionMovilController arma cada fila con servicio.getManzana().getManzanaPK()
+        // (línea 237). Si la manzana no llega cargada, cada fila dispara una consulta extra.
+        Page<Servicio> pagina = servicioService.buscarPorSucursal(PageRequest.of(0, 20), 1, "Paola");
+
+        assertThat(pagina.getContent()).isNotEmpty();
+        assertThat(pagina.getContent()).allSatisfy(servicio -> {
+            assertThat(servicio.getManzana()).isNotNull();
+            assertThat(servicio.getManzana().getManzanaPK().getNumeroManzana()).isNotNull();
+        });
+    }
+
+    @Test
     void elTotalDeLaBusquedaEsDeCoincidenciasNoDeLaSucursal() {
         // El countQuery filtra igual que la consulta principal: el total de una búsqueda
         // debe ser el de coincidencias, y menor que el de la sucursal completa.

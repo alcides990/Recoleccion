@@ -47,6 +47,12 @@ public class ImplServicio implements ServicioService {
 
     @Transactional(readOnly = true)
     @Override
+    public Page<Servicio> buscarTablaPorSucursal(Pageable pageable, Integer codigoSucursal, String filtro) {
+        return servicioDao.buscarTablaPorSucursal(pageable, codigoSucursal, filtro);
+    }
+
+    @Transactional(readOnly = true)
+    @Override
     public long contarPorSucursal(Integer codigoSucursal) {
         return servicioDao.contarServiciosPorSucursal(codigoSucursal);
     }

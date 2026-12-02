@@ -15,6 +15,9 @@ public interface ServicioService {
 
     public Page<Servicio> buscarPorSucursal(Pageable pageable, Integer codigoSucursal, String filtro);
 
+    /** Búsqueda liviana para la tabla de servicios. No cambia buscarPorSucursal. */
+    public Page<Servicio> buscarTablaPorSucursal(Pageable pageable, Integer codigoSucursal, String filtro);
+
     public long contarPorSucursal(Integer codigoSucursal);
 
 

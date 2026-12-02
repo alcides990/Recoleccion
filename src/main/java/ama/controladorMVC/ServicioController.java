@@ -139,7 +139,7 @@ public class ServicioController {
         Integer codigoSucursal = getSucursalSession().getCodigoSucursal();
         Page<Servicio> pagina = filtro.isBlank()
                 ? servicioServicio.listarPorSucursal(pageable, codigoSucursal)
-                : servicioServicio.buscarPorSucursal(pageable, codigoSucursal, filtro);
+                : servicioServicio.buscarTablaPorSucursal(pageable, codigoSucursal, filtro);
         // Sin filtro, la página ya trae el total de la sucursal: no hace falta un COUNT extra.
         // Con filtro, el total de la tabla (sin filtrar) sí necesita su propio conteo.
         long total = filtro.isBlank()

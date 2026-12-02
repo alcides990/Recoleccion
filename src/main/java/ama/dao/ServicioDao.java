@@ -106,6 +106,11 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
             SELECT s FROM Servicio s
             JOIN FETCH s.usuario u
             JOIN FETCH s.categoria cat
+            JOIN FETCH s.manzana m
+            JOIN FETCH m.zona z
+            JOIN FETCH z.cobrador cob
+            JOIN FETCH m.sucursal suc
+            JOIN FETCH suc.ciudad
             JOIN FETCH s.estado est
             WHERE s.sucursal.codigoSucursal = :codigoSucursal
               AND (LOWER(s.cuentaCorriente) LIKE LOWER(CONCAT('%', :filtro, '%'))
@@ -120,6 +125,32 @@ public interface ServicioDao extends JpaRepository<Servicio, Integer> {
                 OR LOWER(CONCAT(u.nombre, ' ', COALESCE(u.apellido, ''))) LIKE LOWER(CONCAT('%', :filtro, '%')))
             """)
     Page<Servicio> buscarPorSucursal(Pageable pagina,
+            @Param("codigoSucursal") Integer codigoSucursal,
+            @Param("filtro") String filtro);
+
+    /**
+     * Versión liviana para la tabla de servicios: trae solo usuario, categoría y estado, que son
+     * los campos que la tabla muestra. No carga manzana, zona, cobrador, sucursal ni ciudad.
+     * La usa únicamente ServicioController. Facturación móvil sigue usando buscarPorSucursal.
+     */
+    @Query(value = """
+            SELECT s FROM Servicio s
+            JOIN FETCH s.usuario u
+            JOIN FETCH s.categoria cat
+            JOIN FETCH s.estado est
+            WHERE s.sucursal.codigoSucursal = :codigoSucursal
+              AND (LOWER(s.cuentaCorriente) LIKE LOWER(CONCAT('%', :filtro, '%'))
+                OR LOWER(u.numeroDocumento) LIKE LOWER(CONCAT('%', :filtro, '%'))
+                OR LOWER(CONCAT(u.nombre, ' ', COALESCE(u.apellido, ''))) LIKE LOWER(CONCAT('%', :filtro, '%')))
+            """, countQuery = """
+            SELECT COUNT(s) FROM Servicio s
+            JOIN s.usuario u
+            WHERE s.sucursal.codigoSucursal = :codigoSucursal
+              AND (LOWER(s.cuentaCorriente) LIKE LOWER(CONCAT('%', :filtro, '%'))
+                OR LOWER(u.numeroDocumento) LIKE LOWER(CONCAT('%', :filtro, '%'))
+                OR LOWER(CONCAT(u.nombre, ' ', COALESCE(u.apellido, ''))) LIKE LOWER(CONCAT('%', :filtro, '%')))
+            """)
+    Page<Servicio> buscarTablaPorSucursal(Pageable pagina,
             @Param("codigoSucursal") Integer codigoSucursal,
             @Param("filtro") String filtro);
 
