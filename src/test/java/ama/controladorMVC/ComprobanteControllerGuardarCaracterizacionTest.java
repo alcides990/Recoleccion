@@ -102,6 +102,31 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void sinComisionRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConCuentaValida();
+        solicitud.setCodigoComision(null);
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo("Seleccione una comision.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void comisionInexistenteRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConCuentaValida();
+        solicitud.setCodigoComision(99);
+        when(comisionService.encontrar(any())).thenReturn(null);
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo("La comision seleccionada no es valida.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
     /** Solicitud que supera las validaciones de cabecera (fecha, cuenta, sucursal, tarifa). */
     private ComprobanteGuardar solicitudConCuentaValida() {
         ComprobanteGuardar solicitud = new ComprobanteGuardar();

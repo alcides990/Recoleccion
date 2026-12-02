@@ -250,13 +250,11 @@ public class ComprobanteController {
         comprobanteRequest.setCodigoCategoria(
                 servicioFacturado.getCategoria().getCodigoCategoria());
         comprobanteRequest.setTarifa(servicioFacturado.getCategoria().getTarifa());
-        if (comprobanteRequest.getCodigoComision() == null) {
-            return ResponseEntity.badRequest().body("Seleccione una comision.");
+        String errorComision = errorDeComision(comprobanteRequest);
+        if (errorComision != null) {
+            return ResponseEntity.badRequest().body(errorComision);
         }
         Comision comision = comisionService.encontrar(new Comision(comprobanteRequest.getCodigoComision()));
-        if (comision == null) {
-            return ResponseEntity.badRequest().body("La comision seleccionada no es valida.");
-        }
         PuntoExpedicionPK puntoExpedicionPK = PuntoExpedicionPK.builder()
                 .codigoSucursal(getSucursalSession().getCodigoSucursal())
                 .codigoPuntoExpedicion(comprobanteRequest.getCodigoPuntoExpedicion())
@@ -493,6 +491,21 @@ public class ComprobanteController {
                 || servicioFacturado.getCategoria().getTarifa() == null
                 || servicioFacturado.getCategoria().getTarifa() <= 0) {
             return "La cuenta no tiene una categoría con tarifa válida.";
+        }
+        return null;
+    }
+
+    /**
+     * Valida que el comprobante tenga una comisión existente.
+     * Devuelve el mensaje de error, o null si es válida. No modifica el request.
+     */
+    private String errorDeComision(ComprobanteGuardar comprobanteRequest) {
+        if (comprobanteRequest.getCodigoComision() == null) {
+            return "Seleccione una comision.";
+        }
+        Comision comision = comisionService.encontrar(new Comision(comprobanteRequest.getCodigoComision()));
+        if (comision == null) {
+            return "La comision seleccionada no es valida.";
         }
         return null;
     }
