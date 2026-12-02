@@ -160,6 +160,36 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void serieSolicitadaDistintaDeLaConfiguradaRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConComisionValida();
+        solicitud.setCodigoSerie(5);
+        when(detalleTimbradoDao.findById(any())).thenReturn(
+                java.util.Optional.of(detalleTimbradoHabilitado()));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo(
+                "El timbrado y la serie no están habilitados para el punto de expedición.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void manualSinSerieConfiguradaRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConComisionValida();
+        ama.dominio.DetalleTimbrado detalle = detalleTimbradoHabilitado();
+        detalle.setSerie(null); // no autoimpresor y sin serie: no se puede numerar
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.of(detalle));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo(
+                "El timbrado y la serie no están habilitados para el punto de expedición.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
     /** Solicitud que supera cabecera y comisión, para llegar al bloque de timbrado. */
     private ComprobanteGuardar solicitudConComisionValida() {
         ComprobanteGuardar solicitud = solicitudConCuentaValida();

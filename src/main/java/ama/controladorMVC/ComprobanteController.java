@@ -282,10 +282,7 @@ public class ComprobanteController {
                 ? 0 : detalleTimbrado.getSerie().getCodigoSerie();
         Integer serieSolicitada = comprobanteRequest.getCodigoSerie() == null
                 ? 0 : comprobanteRequest.getCodigoSerie();
-        if (detalleTimbrado == null
-                || detalleTimbrado.getEstado() == null || detalleTimbrado.getEstado().getCodigoEstado() != 1
-                || (!autoimpresor && detalleTimbrado.getSerie() == null)
-                || !serieConfigurada.equals(serieSolicitada)) {
+        if (timbradoNoHabilitado(detalleTimbrado, autoimpresor, serieConfigurada, serieSolicitada)) {
             return ResponseEntity.badRequest().body("El timbrado y la serie no están habilitados para el punto de expedición.");
         }
         comprobanteRequest.setCodigoSerie(serieConfigurada);
@@ -491,6 +488,19 @@ public class ComprobanteController {
             return "La cuenta no tiene una categoría con tarifa válida.";
         }
         return null;
+    }
+
+    /**
+     * Indica si el timbrado del punto de expedición no está habilitado para emitir:
+     * inexistente, inactivo, sin serie en modo manual, o con serie distinta a la configurada.
+     * Predicado puro: no consulta ni modifica nada.
+     */
+    private boolean timbradoNoHabilitado(DetalleTimbrado detalleTimbrado, boolean autoimpresor,
+            Integer serieConfigurada, Integer serieSolicitada) {
+        return detalleTimbrado == null
+                || detalleTimbrado.getEstado() == null || detalleTimbrado.getEstado().getCodigoEstado() != 1
+                || (!autoimpresor && detalleTimbrado.getSerie() == null)
+                || !serieConfigurada.equals(serieSolicitada);
     }
 
     /**
