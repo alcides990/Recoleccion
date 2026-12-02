@@ -260,45 +260,24 @@ public class ComprobanteController {
                 .codigoSucursal(getSucursalSession().getCodigoSucursal())
                 .codigoPuntoExpedicion(comprobanteRequest.getCodigoPuntoExpedicion())
                 .build();
-        if (comprobanteRequest.getCodigoTimbrado() == null) {
-            return ResponseEntity.badRequest().body("Seleccione un timbrado para el punto de expedición.");
-        }
         DetalleTimbradoPK detalleTimbradoPK = new DetalleTimbradoPK(
                 comprobanteRequest.getCodigoTimbrado(), comprobanteRequest.getCodigoPuntoExpedicion(),
                 getSucursalSession().getCodigoSucursal());
-        DetalleTimbrado detalleTimbrado = detalleTimbradoDao.findById(detalleTimbradoPK).orElse(null);
+        DetalleTimbrado detalleTimbrado = comprobanteRequest.getCodigoTimbrado() == null ? null
+                : detalleTimbradoDao.findById(detalleTimbradoPK).orElse(null);
         boolean autoimpresor = detalleTimbrado != null && detalleTimbrado.esAutoimpresor();
-        TipoComprobante tipoSeleccionado = tipoComprobanteService.encontrar(
-                new TipoComprobante(comprobanteRequest.getCodigoTipoComprobante()));
-        if (tipoSeleccionado == null) {
-            return ResponseEntity.badRequest().body("El tipo de comprobante seleccionado no existe.");
+        TipoComprobante tipoSeleccionado = comprobanteRequest.getCodigoTimbrado() == null ? null
+                : tipoComprobanteService.encontrar(
+                        new TipoComprobante(comprobanteRequest.getCodigoTipoComprobante()));
+        String errorTimbrado = validador.timbrado(comprobanteRequest, detalleTimbrado, autoimpresor,
+                tipoSeleccionado, LocalDate.now());
+        if (errorTimbrado != null) {
+            return ResponseEntity.badRequest().body(errorTimbrado);
         }
-        boolean tipoAutoimpresor = tipoSeleccionado.getNombreTipoComprobante() != null
-                && tipoSeleccionado.getNombreTipoComprobante().trim().toUpperCase().contains("AUTOIMPRESOR");
-        if (detalleTimbrado != null && tipoAutoimpresor != autoimpresor) {
-            return ResponseEntity.badRequest()
-                    .body("El timbrado seleccionado no corresponde al tipo de comprobante.");
-        }
-        Integer serieConfigurada = detalleTimbrado == null || detalleTimbrado.getSerie() == null
-                ? 0 : detalleTimbrado.getSerie().getCodigoSerie();
-        Integer serieSolicitada = comprobanteRequest.getCodigoSerie() == null
-                ? 0 : comprobanteRequest.getCodigoSerie();
-        if (timbradoNoHabilitado(detalleTimbrado, autoimpresor, serieConfigurada, serieSolicitada)) {
-            return ResponseEntity.badRequest().body("El timbrado y la serie no están habilitados para el punto de expedición.");
-        }
-        comprobanteRequest.setCodigoSerie(serieConfigurada);
+        comprobanteRequest.setCodigoSerie(ValidadorComprobante.serieConfigurada(detalleTimbrado));
         Timbrado timbradoVigente = detalleTimbrado.getTimbrado();
-        LocalDate hoy = LocalDate.now();
-        LocalDate inicioVigencia = timbradoVigente.getFechaInicio() == null ? null
-                : java.time.Instant.ofEpochMilli(timbradoVigente.getFechaInicio().getTime()).atZone(ZoneId.systemDefault()).toLocalDate();
-        LocalDate finVigencia = timbradoVigente.getFechaFin() == null ? null
-                : java.time.Instant.ofEpochMilli(timbradoVigente.getFechaFin().getTime()).atZone(ZoneId.systemDefault()).toLocalDate();
-        if (timbradoFueraDeVigencia(timbradoVigente, hoy, inicioVigencia, finVigencia)) {
-            return ResponseEntity.badRequest().body("El timbrado seleccionado no está activo o está fuera de vigencia.");
-        }
-        if (timbradoSinNumeroFiscal(timbradoVigente)) {
-            return ResponseEntity.badRequest().body("El timbrado seleccionado no tiene número fiscal configurado.");
-        }
+        LocalDate inicioVigencia = ValidadorComprobante.fechaVigencia(timbradoVigente.getFechaInicio());
+        LocalDate finVigencia = ValidadorComprobante.fechaVigencia(timbradoVigente.getFechaFin());
         String establecimientoFiscal = valorFiscal(
                 detalleTimbrado.getPuntoExpedicion().getSucursal().getNombreSucursal(),
                 puntoExpedicionPK.getCodigoSucursal());
@@ -534,37 +513,6 @@ public class ComprobanteController {
             }
         }
         return new ArrayList<>(porMetodo.values());
-    }
-
-    /**
-     * Indica si el timbrado del punto de expedición no está habilitado para emitir:
-     * inexistente, inactivo, sin serie en modo manual, o con serie distinta a la configurada.
-     * Predicado puro: no consulta ni modifica nada.
-     */
-    private boolean timbradoNoHabilitado(DetalleTimbrado detalleTimbrado, boolean autoimpresor,
-            Integer serieConfigurada, Integer serieSolicitada) {
-        return detalleTimbrado == null
-                || detalleTimbrado.getEstado() == null || detalleTimbrado.getEstado().getCodigoEstado() != 1
-                || (!autoimpresor && detalleTimbrado.getSerie() == null)
-                || !serieConfigurada.equals(serieSolicitada);
-    }
-
-    /**
-     * Indica si el timbrado no tiene número fiscal configurado. Predicado puro.
-     */
-    private boolean timbradoSinNumeroFiscal(Timbrado timbrado) {
-        return timbrado.getNumeroTimbrado() == null;
-    }
-
-    /**
-     * Indica si el timbrado no está activo o queda fuera de su rango de vigencia.
-     * Predicado puro: no consulta ni modifica nada.
-     */
-    private boolean timbradoFueraDeVigencia(Timbrado timbrado, LocalDate hoy,
-            LocalDate inicioVigencia, LocalDate finVigencia) {
-        return timbrado.getEstado() == null || timbrado.getEstado().getCodigoEstado() != 1
-                || inicioVigencia == null || finVigencia == null
-                || hoy.isBefore(inicioVigencia) || hoy.isAfter(finVigencia);
     }
 
     private ResponseEntity<?> validarComprobate(

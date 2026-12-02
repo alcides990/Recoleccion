@@ -374,6 +374,18 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void timbradoValidoAplicaLaSerieConfiguradaAlRequest() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        solicitud.setCodigoSerie(null); // se solicita sin serie: debe quedar la configurada (0)
+        solicitud.setDetallePago(new java.util.ArrayList<>(java.util.List.of(pago(1, 1000d))));
+
+        controller.guardarComprobante(solicitud);
+
+        // La serie configurada se aplica al request tras la validación de habilitación.
+        assertThat(solicitud.getCodigoSerie()).isEqualTo(0);
+    }
+
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
     private ComprobanteGuardar solicitudHastaMediosDePago() {
         ComprobanteGuardar solicitud = solicitudConComisionValida();

@@ -2,9 +2,14 @@ package ama.controladorMVC;
 
 import ama.dominio.ComprobanteGuardar;
 import ama.dominio.Comision;
+import ama.dominio.DetalleTimbrado;
 import ama.dominio.Servicio;
+import ama.dominio.Timbrado;
+import ama.dominio.TipoComprobante;
 import ama.servicio.ComisionService;
 import ama.servicio.ServicioService;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 /**
  * Validaciones de un comprobante por etapas. Cada etapa devuelve el mensaje de error, o null
@@ -41,7 +46,64 @@ final class ValidadorComprobante {
         return null;
     }
 
-    /** Etapa 2: la comisión debe estar seleccionada y existir. */
+    /**
+     * Etapa 3: el timbrado del punto debe estar seleccionado, existir, corresponder al tipo de
+     * comprobante, estar habilitado con la serie solicitada, vigente y con número fiscal.
+     * No muta el request: el controlador aplica la serie configurada tras esta etapa.
+     */
+    String timbrado(ComprobanteGuardar request, DetalleTimbrado detalle, boolean autoimpresor,
+            TipoComprobante tipo, LocalDate hoy) {
+        if (request.getCodigoTimbrado() == null) {
+            return "Seleccione un timbrado para el punto de expedición.";
+        }
+        if (tipo == null) {
+            return "El tipo de comprobante seleccionado no existe.";
+        }
+        boolean tipoAutoimpresor = tipo.getNombreTipoComprobante() != null
+                && tipo.getNombreTipoComprobante().trim().toUpperCase().contains("AUTOIMPRESOR");
+        if (detalle != null && tipoAutoimpresor != autoimpresor) {
+            return "El timbrado seleccionado no corresponde al tipo de comprobante.";
+        }
+        Integer serieConfigurada = serieConfigurada(detalle);
+        Integer serieSolicitada = request.getCodigoSerie() == null ? 0 : request.getCodigoSerie();
+        if (timbradoNoHabilitado(detalle, autoimpresor, serieConfigurada, serieSolicitada)) {
+            return "El timbrado y la serie no están habilitados para el punto de expedición.";
+        }
+        Timbrado vigente = detalle.getTimbrado();
+        LocalDate inicio = fechaVigencia(vigente.getFechaInicio());
+        LocalDate fin = fechaVigencia(vigente.getFechaFin());
+        if (vigente.getEstado() == null || vigente.getEstado().getCodigoEstado() != 1
+                || inicio == null || fin == null || hoy.isBefore(inicio) || hoy.isAfter(fin)) {
+            return "El timbrado seleccionado no está activo o está fuera de vigencia.";
+        }
+        if (vigente.getNumeroTimbrado() == null) {
+            return "El timbrado seleccionado no tiene número fiscal configurado.";
+        }
+        return null;
+    }
+
+    /** Indica si el timbrado no está habilitado para emitir. Predicado puro. */
+    static boolean timbradoNoHabilitado(DetalleTimbrado detalle, boolean autoimpresor,
+            Integer serieConfigurada, Integer serieSolicitada) {
+        return detalle == null
+                || detalle.getEstado() == null || detalle.getEstado().getCodigoEstado() != 1
+                || (!autoimpresor && detalle.getSerie() == null)
+                || !serieConfigurada.equals(serieSolicitada);
+    }
+
+    /** Serie que corresponde al detalle de timbrado, o 0 si no tiene. Predicado puro. */
+    static Integer serieConfigurada(DetalleTimbrado detalle) {
+        return detalle == null || detalle.getSerie() == null ? 0 : detalle.getSerie().getCodigoSerie();
+    }
+
+    static LocalDate fechaVigencia(java.util.Date fecha) {
+        return fecha == null ? null
+                : java.time.Instant.ofEpochMilli(fecha.getTime()).atZone(ZoneId.systemDefault()).toLocalDate();
+    }
+
+    /**
+     * Etapa 2: la comisión debe estar seleccionada y existir.
+     */
     String comision(ComprobanteGuardar request) {
         if (request.getCodigoComision() == null) {
             return "Seleccione una comision.";
