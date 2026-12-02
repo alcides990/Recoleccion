@@ -354,10 +354,7 @@ public class ComprobanteController {
         }
         comprobanteRequest.setDetallePago(consolidarPorMetodo(comprobanteRequest.getDetallePago()));
 
-        double totalImporte = comprobanteRequest.getDetallePago()
-                .stream()
-                .mapToDouble(DetallePago::getImporte)
-                .sum();
+        double totalImporte = totalDeImportes(comprobanteRequest.getDetallePago());
 
         comprobanteRequest.setDetallePago(
                 comprobanteRequest.getDetallePago()
@@ -503,6 +500,13 @@ public class ComprobanteController {
         return pagos.stream().anyMatch(pago ->
                 pago.getDetallePagoPK() == null || pago.getDetallePagoPK().getCodigoMetodoPago() == null
                         || pago.getImporte() == null || pago.getImporte() <= 0);
+    }
+
+    /**
+     * Suma los importes de los medios de pago ya consolidados. Predicado puro.
+     */
+    private double totalDeImportes(List<DetallePago> pagos) {
+        return pagos.stream().mapToDouble(DetallePago::getImporte).sum();
     }
 
     /**

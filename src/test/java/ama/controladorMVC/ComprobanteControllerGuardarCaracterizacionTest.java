@@ -285,6 +285,19 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
     }
 
+    @Test
+    void comprobanteAnuladoConCantidadCeroNoGeneraMovimientoDeCaja() {
+        ComprobanteGuardar solicitud = solicitudHastaMediosDePago();
+        solicitud.setCantidadPago(0);
+        solicitud.setDetallePago(new java.util.ArrayList<>(java.util.List.of(pago(1, 1000d))));
+
+        controller.guardarComprobante(solicitud);
+
+        // Cantidad 0 = anulado: se consolidan 0 medios de pago y el recargo queda en cero.
+        assertThat(solicitud.getDetallePago()).isEmpty();
+        assertThat(solicitud.getRecargoPago()).isEqualTo(0d);
+    }
+
     /** Solicitud que supera toda la validación previa y llega al bloque de medios de pago. */
     private ComprobanteGuardar solicitudHastaMediosDePago() {
         ComprobanteGuardar solicitud = solicitudConComisionValida();
