@@ -239,7 +239,8 @@ public class ComprobanteController {
     @Transactional
     @ResponseBody
     public ResponseEntity<?> guardarComprobante(@RequestBody ComprobanteGuardar comprobanteRequest) {
-        String errorCabecera = errorDeCabecera(comprobanteRequest);
+        ValidadorComprobante validador = new ValidadorComprobante(servicioService, comisionService);
+        String errorCabecera = validador.cabecera(comprobanteRequest, getSucursalSession().getCodigoSucursal());
         if (errorCabecera != null) {
             return ResponseEntity.badRequest().body(errorCabecera);
         }
@@ -250,7 +251,7 @@ public class ComprobanteController {
         comprobanteRequest.setCodigoCategoria(
                 servicioFacturado.getCategoria().getCodigoCategoria());
         comprobanteRequest.setTarifa(servicioFacturado.getCategoria().getTarifa());
-        String errorComision = errorDeComision(comprobanteRequest);
+        String errorComision = validador.comision(comprobanteRequest);
         if (errorComision != null) {
             return ResponseEntity.badRequest().body(errorComision);
         }
@@ -436,35 +437,6 @@ public class ComprobanteController {
     }
 
     /**
-     * Valida la cabecera del comprobante (fecha, cuenta, sucursal y tarifa).
-     * Devuelve el mensaje de error, o null si la cabecera es válida.
-     * No modifica el request.
-     */
-    private String errorDeCabecera(ComprobanteGuardar comprobanteRequest) {
-        if (comprobanteRequest.getFechaPago() == null) {
-            return "Seleccione la fecha de pago.";
-        }
-        if (comprobanteRequest.getCuentaCorriente() == null
-                || comprobanteRequest.getCuentaCorriente().isBlank()) {
-            return "Seleccione una cuenta corriente.";
-        }
-        Servicio servicioFacturado = servicioService.encontrar(
-                comprobanteRequest.getCuentaCorriente().trim(),
-                getSucursalSession().getCodigoSucursal());
-        if (servicioFacturado == null || servicioFacturado.getSucursal() == null
-                || !getSucursalSession().getCodigoSucursal().equals(
-                        servicioFacturado.getSucursal().getCodigoSucursal())) {
-            return "La cuenta seleccionada no pertenece a la sucursal.";
-        }
-        if (servicioFacturado.getCategoria() == null
-                || servicioFacturado.getCategoria().getTarifa() == null
-                || servicioFacturado.getCategoria().getTarifa() <= 0) {
-            return "La cuenta no tiene una categoría con tarifa válida.";
-        }
-        return null;
-    }
-
-    /**
      * Valida la numeración manual: número entre 1 y 9.999.999 y dentro del rango autorizado
      * del detalle de timbrado. Devuelve el mensaje de error, o null si es válida.
      * En autoimpresor no aplica (el número lo asigna el numerador). No modifica el request.
@@ -593,21 +565,6 @@ public class ComprobanteController {
         return timbrado.getEstado() == null || timbrado.getEstado().getCodigoEstado() != 1
                 || inicioVigencia == null || finVigencia == null
                 || hoy.isBefore(inicioVigencia) || hoy.isAfter(finVigencia);
-    }
-
-    /**
-     * Valida que el comprobante tenga una comisión existente.
-     * Devuelve el mensaje de error, o null si es válida. No modifica el request.
-     */
-    private String errorDeComision(ComprobanteGuardar comprobanteRequest) {
-        if (comprobanteRequest.getCodigoComision() == null) {
-            return "Seleccione una comision.";
-        }
-        Comision comision = comisionService.encontrar(new Comision(comprobanteRequest.getCodigoComision()));
-        if (comision == null) {
-            return "La comision seleccionada no es valida.";
-        }
-        return null;
     }
 
     private ResponseEntity<?> validarComprobate(
