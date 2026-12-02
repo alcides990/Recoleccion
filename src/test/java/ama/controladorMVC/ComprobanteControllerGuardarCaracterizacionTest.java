@@ -34,6 +34,7 @@ class ComprobanteControllerGuardarCaracterizacionTest {
     private DetalleTimbradoDao detalleTimbradoDao;
     private HttpSession httpSession;
     private ama.servicio.ComisionService comisionService;
+    private ama.servicio.TipoComprobanteService tipoComprobanteService;
 
     @org.junit.jupiter.api.BeforeEach
     void prepararControlador() {
@@ -43,8 +44,10 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         detalleTimbradoDao = mock(DetalleTimbradoDao.class);
         httpSession = mock(HttpSession.class);
         comisionService = mock(ama.servicio.ComisionService.class);
+        tipoComprobanteService = mock(ama.servicio.TipoComprobanteService.class);
 
         ReflectionTestUtils.setField(controller, "comisionService", comisionService);
+        ReflectionTestUtils.setField(controller, "tipoComprobanteService", tipoComprobanteService);
         ReflectionTestUtils.setField(controller, "servicioService", servicioService);
         ReflectionTestUtils.setField(controller, "comprobanteService", comprobanteService);
         ReflectionTestUtils.setField(controller, "detalleTimbradoDao", detalleTimbradoDao);
@@ -125,6 +128,61 @@ class ComprobanteControllerGuardarCaracterizacionTest {
         assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(respuesta.getBody()).isEqualTo("La comision seleccionada no es valida.");
         verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void timbradoNoConfiguradoParaElPuntoRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConComisionValida();
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.empty());
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo(
+                "El timbrado y la serie no están habilitados para el punto de expedición.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    @Test
+    void timbradoFueraDeVigenciaRechazaConBadRequest() {
+        ComprobanteGuardar solicitud = solicitudConComisionValida();
+        ama.dominio.DetalleTimbrado detalle = detalleTimbradoHabilitado();
+        // Vigencia vencida: el timbrado terminó en 2020, y hoy está fuera del rango.
+        detalle.getTimbrado().setFechaInicio(java.sql.Date.valueOf("2019-01-01"));
+        detalle.getTimbrado().setFechaFin(java.sql.Date.valueOf("2020-01-01"));
+        when(detalleTimbradoDao.findById(any())).thenReturn(java.util.Optional.of(detalle));
+
+        ResponseEntity<?> respuesta = controller.guardarComprobante(solicitud);
+
+        assertThat(respuesta.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(respuesta.getBody()).isEqualTo(
+                "El timbrado seleccionado no está activo o está fuera de vigencia.");
+        verify(comprobanteService, never()).guardar(org.mockito.ArgumentMatchers.any());
+    }
+
+    /** Solicitud que supera cabecera y comisión, para llegar al bloque de timbrado. */
+    private ComprobanteGuardar solicitudConComisionValida() {
+        ComprobanteGuardar solicitud = solicitudConCuentaValida();
+        solicitud.setCodigoComision(3);
+        solicitud.setCodigoTimbrado(10);
+        solicitud.setCodigoPuntoExpedicion(2);
+        solicitud.setCodigoTipoComprobante(1);
+        when(comisionService.encontrar(any())).thenReturn(new ama.dominio.Comision(3));
+        ama.dominio.TipoComprobante tipo = new ama.dominio.TipoComprobante(1);
+        tipo.setNombreTipoComprobante("FACTURA");
+        when(tipoComprobanteService.encontrar(any())).thenReturn(tipo);
+        return solicitud;
+    }
+
+    /** Detalle de timbrado que pasaría las validaciones de estado y serie. */
+    private ama.dominio.DetalleTimbrado detalleTimbradoHabilitado() {
+        ama.dominio.DetalleTimbrado detalle = new ama.dominio.DetalleTimbrado();
+        detalle.setEstado(new ama.dominio.Estado(1));
+        detalle.setSerie(new ama.dominio.Serie(0));
+        detalle.setTimbrado(new ama.dominio.Timbrado(10));
+        detalle.getTimbrado().setEstado(new ama.dominio.Estado(1));
+        detalle.getTimbrado().setNumeroTimbrado(12345678);
+        return detalle;
     }
 
     /** Solicitud que supera las validaciones de cabecera (fecha, cuenta, sucursal, tarifa). */

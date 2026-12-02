@@ -295,9 +295,7 @@ public class ComprobanteController {
                 : java.time.Instant.ofEpochMilli(timbradoVigente.getFechaInicio().getTime()).atZone(ZoneId.systemDefault()).toLocalDate();
         LocalDate finVigencia = timbradoVigente.getFechaFin() == null ? null
                 : java.time.Instant.ofEpochMilli(timbradoVigente.getFechaFin().getTime()).atZone(ZoneId.systemDefault()).toLocalDate();
-        if (timbradoVigente.getEstado() == null || timbradoVigente.getEstado().getCodigoEstado() != 1
-                || inicioVigencia == null || finVigencia == null
-                || hoy.isBefore(inicioVigencia) || hoy.isAfter(finVigencia)) {
+        if (timbradoFueraDeVigencia(timbradoVigente, hoy, inicioVigencia, finVigencia)) {
             return ResponseEntity.badRequest().body("El timbrado seleccionado no está activo o está fuera de vigencia.");
         }
         if (timbradoVigente.getNumeroTimbrado() == null) {
@@ -493,6 +491,17 @@ public class ComprobanteController {
             return "La cuenta no tiene una categoría con tarifa válida.";
         }
         return null;
+    }
+
+    /**
+     * Indica si el timbrado no está activo o queda fuera de su rango de vigencia.
+     * Predicado puro: no consulta ni modifica nada.
+     */
+    private boolean timbradoFueraDeVigencia(Timbrado timbrado, LocalDate hoy,
+            LocalDate inicioVigencia, LocalDate finVigencia) {
+        return timbrado.getEstado() == null || timbrado.getEstado().getCodigoEstado() != 1
+                || inicioVigencia == null || finVigencia == null
+                || hoy.isBefore(inicioVigencia) || hoy.isAfter(finVigencia);
     }
 
     /**
