@@ -38,7 +38,6 @@ class ComprobanteControllerGuardarCaracterizacionTest {
     private ama.servicio.ComisionService comisionService;
     private ama.servicio.TipoComprobanteService tipoComprobanteService;
     private ama.servicio.ParametroService parametroService;
-
     @org.junit.jupiter.api.BeforeEach
     void prepararControlador() {
         controller = new ComprobanteController();
