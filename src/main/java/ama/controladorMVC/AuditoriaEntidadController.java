@@ -33,10 +33,12 @@ public class AuditoriaEntidadController {
     private static final List<String> ACCIONES = List.of("ALTA", "MODIFICACION", "ELIMINACION");
     private final JdbcTemplate jdbc;
     private final HttpSession session;
+    private final TraductorAuditoriaEntidades traductor;
 
     public AuditoriaEntidadController(JdbcTemplate jdbc, HttpSession session) {
         this.jdbc = jdbc;
         this.session = session;
+        this.traductor = new TraductorAuditoriaEntidades(jdbc);
     }
 
     @GetMapping
@@ -121,223 +123,16 @@ public class AuditoriaEntidadController {
             fila.put("motivo", rs.getString("motivo"));
             return fila;
         }, pagina);
-        // Fase 2: resolver en lote los códigos de CUENTA de toda la página.
-        precargarCuentas(filas, sucursal);
-        // Fase 3: traducir cada fila usando la caché y los demás caminos de describirRelaciones.
+        // Fase 2: resolver en lote los códigos de la página.
+        traductor.precargar(filas, sucursal);
+        // Fase 3: traducir cada fila usando la caché del traductor.
         for (Map<String, Object> fila : filas) {
             String entidadFila = (String) fila.get("entidad");
-            fila.put("antes", describirRelaciones(entidadFila, (String) fila.get("antes"), sucursal));
-            fila.put("despues", describirRelaciones(entidadFila, (String) fila.get("despues"), sucursal));
+            fila.put("antes", traductor.describirRelaciones(entidadFila, (String) fila.get("antes"), sucursal));
+            fila.put("despues", traductor.describirRelaciones(entidadFila, (String) fila.get("despues"), sucursal));
         }
-        cacheCuentas.remove();
+        traductor.limpiar();
         return filas;
-    }
-
-    /**
-     * Caché de traducciones de CUENTA para una página. Se llena en lote antes de traducir las
-     * filas, así cada código se consulta una sola vez por página en lugar de una vez por fila.
-     */
-    private final ThreadLocal<Map<String, String>> cacheCuentas = ThreadLocal.withInitial(HashMap::new);
-
-    /** Recolecta los códigos usados por CUENTA en la página y los resuelve en lote, uno por tabla. */
-    private void precargarCuentas(List<Map<String, Object>> filas, Integer sucursal) {
-        Map<String, String> cache = cacheCuentas.get();
-        cache.clear();
-        Set<Integer> categorias = new LinkedHashSet<>();
-        Set<Integer> estados = new LinkedHashSet<>();
-        Set<Integer> usuarios = new LinkedHashSet<>();
-        Set<Integer> manzanas = new LinkedHashSet<>();
-        Set<Integer> sucursales = new LinkedHashSet<>();
-        Set<Integer> tiposDocumento = new LinkedHashSet<>();
-        for (Map<String, Object> fila : filas) {
-            String entidadFila = (String) fila.get("entidad");
-            if (!"CUENTA".equals(entidadFila) && !"USUARIO".equals(entidadFila)
-                    && !"CATEGORIA".equals(entidadFila)) continue;
-            for (String campo : List.of("antes", "despues")) {
-                Object valor = fila.get(campo);
-                if (valor == null) continue;
-                try {
-                    JsonNode datos = JSON.readTree(valor.toString());
-                    if ("CUENTA".equals(entidadFila)) {
-                        agregarCodigo(categorias, datos.get("categoria"));
-                        agregarCodigo(usuarios, datos.get("usuario"));
-                        agregarCodigo(manzanas, datos.get("manzana"));
-                    } else if ("USUARIO".equals(entidadFila)) {
-                        agregarCodigo(tiposDocumento, datos.get("tipoDocumento"));
-                    }
-                    if (!"CATEGORIA".equals(entidadFila)) {
-                        agregarCodigo(estados, datos.get("estado"));
-                    }
-                    agregarCodigo(sucursales, datos.get("sucursal"));
-                } catch (JsonProcessingException excepcion) {
-                    // JSON no válido: describirRelaciones ya lo deja como texto crudo.
-                }
-            }
-        }
-        if (!categorias.isEmpty()) {
-            String lista = marcadores(categorias.size());
-            Object[] args = new Object[categorias.size() + 1];
-            int i = 0;
-            for (Integer c : categorias) args[i++] = c;
-            args[categorias.size()] = sucursal;
-            jdbc.query("SELECT codigo_categoria, CONCAT(categoria, ' — Gs. ', "
-                    + "REPLACE(FORMAT(COALESCE(tarifa, 0), 0), ',', '.')) texto "
-                    + "FROM categorias WHERE codigo_categoria IN (" + lista + ") "
-                    + "AND codigo_sucursal = ?",
-                    rs -> { cache.put("categoria:" + rs.getInt(1), rs.getString(2)); }, args);
-        }
-        if (!estados.isEmpty()) {
-            String lista = marcadores(estados.size());
-            Object[] args = estados.toArray();
-            jdbc.query("SELECT codigo_estado, estado FROM estados WHERE codigo_estado IN (" + lista + ")",
-                    rs -> { cache.put("estado:" + rs.getInt(1), rs.getString(2)); }, args);
-        }
-        if (!usuarios.isEmpty()) {
-            String lista = marcadores(usuarios.size());
-            Object[] args = new Object[usuarios.size() + 1];
-            int i = 0;
-            for (Integer u : usuarios) args[i++] = u;
-            args[usuarios.size()] = sucursal;
-            jdbc.query("SELECT codigo_usuario, TRIM(CONCAT_WS(' ', NULLIF(nombre, ''), NULLIF(apellido, ''))) texto "
-                    + "FROM usuarios WHERE codigo_usuario IN (" + lista + ") AND codigo_sucursal = ?",
-                    rs -> { cache.put("usuario:" + rs.getInt(1), rs.getString(2)); }, args);
-        }
-        if (!tiposDocumento.isEmpty()) {
-            String lista = marcadores(tiposDocumento.size());
-            Object[] args = tiposDocumento.toArray();
-            jdbc.query("SELECT codigo_tipo_documento, tipo_documento FROM tipos_documento "
-                    + "WHERE codigo_tipo_documento IN (" + lista + ")",
-                    rs -> { cache.put("tipoDocumento:" + rs.getInt(1), rs.getString(2)); }, args);
-        }
-        if (!sucursales.isEmpty()) {
-            String lista = marcadores(sucursales.size());
-            Object[] args = sucursales.toArray();
-            jdbc.query("SELECT codigo_sucursal, sucursal FROM sucursales WHERE codigo_sucursal IN (" + lista + ")",
-                    rs -> { cache.put("sucursal:" + rs.getInt(1), rs.getString(2)); }, args);
-        }
-        if (!manzanas.isEmpty()) {
-            String lista = marcadores(manzanas.size());
-            Object[] args = new Object[manzanas.size() + 1];
-            int i = 0;
-            for (Integer m : manzanas) args[i++] = m;
-            args[manzanas.size()] = sucursal;
-            jdbc.query("SELECT m.codigo_manzana, CONCAT('Manzana ', m.codigo_manzana, ' - Zona ', "
-                    + "COALESCE(NULLIF(z.zona, ''), z.codigo_zona)) texto FROM manzanas m "
-                    + "LEFT JOIN zonas z ON z.codigo_zona = m.codigo_zona AND z.codigo_sucursal = m.codigo_sucursal "
-                    + "WHERE m.codigo_manzana IN (" + lista + ") AND m.codigo_sucursal = ?",
-                    rs -> { cache.put("manzana:" + rs.getInt(1), rs.getString(2)); }, args);
-        }
-    }
-
-    /** Clave de caché para un campo de CUENTA, o null si el campo no se precarga. */
-    private static String clavePrecarga(String campo, JsonNode valor) {
-        Integer codigo = valor == null || valor.isNull() || !valor.canConvertToInt() ? null : valor.intValue();
-        if (codigo == null) return null;
-        return switch (campo) {
-            case "categoria", "estado", "usuario", "manzana", "sucursal", "tipoDocumento" -> campo + ":" + codigo;
-            default -> null;
-        };
-    }
-
-    private static void agregarCodigo(Set<Integer> destino, JsonNode valor) {
-        if (valor == null || valor.isNull()) return;
-        if (valor.canConvertToInt()) destino.add(valor.intValue());
-    }
-
-    private static String marcadores(int cantidad) {
-        return String.join(",", java.util.Collections.nCopies(cantidad, "?"));
-    }
-
-    String describirRelaciones(String entidad, String datosJson, Integer sucursal) {
-        if (datosJson == null || datosJson.isBlank()) return datosJson;
-        try {
-            JsonNode raiz = JSON.readTree(datosJson);
-            if (!(raiz instanceof ObjectNode datos)) return datosJson;
-            switch (entidad) {
-                case "USUARIO" -> describirUsuario(datos, sucursal);
-                case "CUENTA" -> describirCuenta(datos, sucursal);
-                case "CATEGORIA" -> reemplazar(datos, "sucursal", """
-                        SELECT sucursal FROM sucursales
-                         WHERE codigo_sucursal = ? LIMIT 1
-                        """);
-                default -> { return datosJson; }
-            }
-            return JSON.writeValueAsString(datos);
-        } catch (JsonProcessingException | RuntimeException excepcion) {
-            return datosJson;
-        }
-    }
-
-    private void describirUsuario(ObjectNode datos, Integer sucursal) {
-        reemplazar(datos, "tipoDocumento", """
-                SELECT tipo_documento FROM tipos_documento
-                 WHERE codigo_tipo_documento = ? LIMIT 1
-                """);
-        reemplazar(datos, "estado", """
-                SELECT estado FROM estados WHERE codigo_estado = ? LIMIT 1
-                """);
-        reemplazar(datos, "sucursal", """
-                SELECT sucursal FROM sucursales WHERE codigo_sucursal = ? LIMIT 1
-                """);
-    }
-
-    private void describirCuenta(ObjectNode datos, Integer sucursal) {
-        reemplazar(datos, "categoria", """
-                SELECT CONCAT(categoria, ' — Gs. ',
-                              REPLACE(FORMAT(COALESCE(tarifa, 0), 0), ',', '.'))
-                  FROM categorias
-                 WHERE codigo_categoria = ? AND codigo_sucursal = ? LIMIT 1
-                """, sucursal);
-        reemplazar(datos, "estado", """
-                SELECT estado FROM estados WHERE codigo_estado = ? LIMIT 1
-                """);
-        reemplazar(datos, "usuario", """
-                SELECT TRIM(CONCAT_WS(' ', NULLIF(nombre, ''), NULLIF(apellido, '')))
-                  FROM usuarios
-                 WHERE codigo_usuario = ? AND codigo_sucursal = ? LIMIT 1
-                """, sucursal);
-        reemplazar(datos, "sucursal", """
-                SELECT sucursal FROM sucursales WHERE codigo_sucursal = ? LIMIT 1
-                """);
-        reemplazar(datos, "manzana", """
-                SELECT CONCAT('Manzana ', m.codigo_manzana, ' - Zona ',
-                              COALESCE(NULLIF(z.zona, ''), z.codigo_zona))
-                  FROM manzanas m
-                  LEFT JOIN zonas z ON z.codigo_zona = m.codigo_zona
-                                   AND z.codigo_sucursal = m.codigo_sucursal
-                 WHERE m.codigo_manzana = ? AND m.codigo_sucursal = ? LIMIT 1
-                """, sucursal);
-    }
-
-    private void reemplazar(ObjectNode datos, String campo, String consulta,
-            Object... parametrosAdicionales) {
-        Integer codigo = codigo(datos.get(campo));
-        if (codigo == null) return;
-        String clave = clavePrecarga(campo, datos.get(campo));
-        String desdeCache = clave == null ? null : cacheCuentas.get().get(clave);
-        if (desdeCache != null) {
-            datos.put(campo, desdeCache);
-            return;
-        }
-        Object[] parametros = new Object[parametrosAdicionales.length + 1];
-        parametros[0] = codigo;
-        System.arraycopy(parametrosAdicionales, 0, parametros, 1,
-                parametrosAdicionales.length);
-        List<String> valores = jdbc.query(consulta,
-                (rs, fila) -> rs.getString(1), parametros);
-        if (!valores.isEmpty() && valores.get(0) != null
-                && !valores.get(0).isBlank()) {
-            datos.put(campo, valores.get(0));
-        }
-    }
-
-    private Integer codigo(JsonNode valor) {
-        if (valor == null || valor.isNull()) return null;
-        if (valor.canConvertToInt()) return valor.intValue();
-        if (valor.isTextual() && valor.textValue().matches("\\d+")) {
-            return Integer.valueOf(valor.textValue());
-        }
-        return null;
     }
 
     private String normalizar(String valor, List<String> permitidos) {

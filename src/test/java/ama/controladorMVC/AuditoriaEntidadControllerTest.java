@@ -77,9 +77,8 @@ class AuditoriaEntidadControllerTest {
         datos.put("sucursal", numero(referencia, "codigo_sucursal"));
         datos.put("manzana", numero(referencia, "codigo_manzana"));
 
-        AuditoriaEntidadController controlador = new AuditoriaEntidadController(
-                jdbc, mock(HttpSession.class));
-        ObjectNode resultado = (ObjectNode) json.readTree(controlador.describirRelaciones(
+        TraductorAuditoriaEntidades traductor = new TraductorAuditoriaEntidades(jdbc);
+        ObjectNode resultado = (ObjectNode) json.readTree(traductor.describirRelaciones(
                 "CUENTA", json.writeValueAsString(datos), 1));
 
         assertEquals(referencia.get("categoria"), resultado.get("categoria").asText());
@@ -110,15 +109,31 @@ class AuditoriaEntidadControllerTest {
         datos.put("estado", numero(referencia, "codigo_estado"));
         datos.put("sucursal", numero(referencia, "codigo_sucursal"));
 
-        AuditoriaEntidadController controlador = new AuditoriaEntidadController(
-                jdbc, mock(HttpSession.class));
-        ObjectNode resultado = (ObjectNode) json.readTree(controlador.describirRelaciones(
+        TraductorAuditoriaEntidades traductor = new TraductorAuditoriaEntidades(jdbc);
+        ObjectNode resultado = (ObjectNode) json.readTree(traductor.describirRelaciones(
                 "USUARIO", json.writeValueAsString(datos), 1));
 
         assertEquals(referencia.get("tipo_documento"),
                 resultado.get("tipoDocumento").asText());
         assertEquals(referencia.get("estado"), resultado.get("estado").asText());
         assertEquals(referencia.get("sucursal"), resultado.get("sucursal").asText());
+    }
+
+    @Test
+    void codigoInexistenteSeMantieneComoNumeroYNoRompe() throws Exception {
+        // Riesgo de la caché: si un código no existe en la tabla, el traductor debe dejarlo como
+        // número, igual que el camino original, y no fallar ni inventar un texto.
+        ObjectMapper json = new ObjectMapper();
+        ObjectNode datos = json.createObjectNode();
+        datos.put("estado", 999999);
+        datos.put("sucursal", 999999);
+
+        TraductorAuditoriaEntidades traductor = new TraductorAuditoriaEntidades(jdbc);
+        ObjectNode resultado = (ObjectNode) json.readTree(traductor.describirRelaciones(
+                "CUENTA", json.writeValueAsString(datos), 1));
+
+        assertEquals(999999, resultado.get("estado").asInt());
+        assertEquals(999999, resultado.get("sucursal").asInt());
     }
 
     private int numero(Map<String, Object> datos, String campo) {
