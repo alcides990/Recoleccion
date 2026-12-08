@@ -148,17 +148,23 @@ public class AuditoriaEntidadController {
         Set<Integer> usuarios = new LinkedHashSet<>();
         Set<Integer> manzanas = new LinkedHashSet<>();
         Set<Integer> sucursales = new LinkedHashSet<>();
+        Set<Integer> tiposDocumento = new LinkedHashSet<>();
         for (Map<String, Object> fila : filas) {
-            if (!"CUENTA".equals(fila.get("entidad"))) continue;
+            String entidadFila = (String) fila.get("entidad");
+            if (!"CUENTA".equals(entidadFila) && !"USUARIO".equals(entidadFila)) continue;
             for (String campo : List.of("antes", "despues")) {
                 Object valor = fila.get(campo);
                 if (valor == null) continue;
                 try {
                     JsonNode datos = JSON.readTree(valor.toString());
-                    agregarCodigo(categorias, datos.get("categoria"));
+                    if ("CUENTA".equals(entidadFila)) {
+                        agregarCodigo(categorias, datos.get("categoria"));
+                        agregarCodigo(usuarios, datos.get("usuario"));
+                        agregarCodigo(manzanas, datos.get("manzana"));
+                    } else {
+                        agregarCodigo(tiposDocumento, datos.get("tipoDocumento"));
+                    }
                     agregarCodigo(estados, datos.get("estado"));
-                    agregarCodigo(usuarios, datos.get("usuario"));
-                    agregarCodigo(manzanas, datos.get("manzana"));
                     agregarCodigo(sucursales, datos.get("sucursal"));
                 } catch (JsonProcessingException excepcion) {
                     // JSON no válido: describirRelaciones ya lo deja como texto crudo.
@@ -193,6 +199,13 @@ public class AuditoriaEntidadController {
                     + "FROM usuarios WHERE codigo_usuario IN (" + lista + ") AND codigo_sucursal = ?",
                     rs -> { cache.put("usuario:" + rs.getInt(1), rs.getString(2)); }, args);
         }
+        if (!tiposDocumento.isEmpty()) {
+            String lista = marcadores(tiposDocumento.size());
+            Object[] args = tiposDocumento.toArray();
+            jdbc.query("SELECT codigo_tipo_documento, tipo_documento FROM tipos_documento "
+                    + "WHERE codigo_tipo_documento IN (" + lista + ")",
+                    rs -> { cache.put("tipoDocumento:" + rs.getInt(1), rs.getString(2)); }, args);
+        }
         if (!sucursales.isEmpty()) {
             String lista = marcadores(sucursales.size());
             Object[] args = sucursales.toArray();
@@ -218,7 +231,7 @@ public class AuditoriaEntidadController {
         Integer codigo = valor == null || valor.isNull() || !valor.canConvertToInt() ? null : valor.intValue();
         if (codigo == null) return null;
         return switch (campo) {
-            case "categoria", "estado", "usuario", "manzana", "sucursal" -> campo + ":" + codigo;
+            case "categoria", "estado", "usuario", "manzana", "sucursal", "tipoDocumento" -> campo + ":" + codigo;
             default -> null;
         };
     }
