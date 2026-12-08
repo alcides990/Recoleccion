@@ -140,36 +140,6 @@ public class ReportController {
         }
     }
 
-    public ResponseEntity<?> getReporte(Reporte reporte) throws JRException, IOException, SQLException {
-        Connection conexion = null;
-        HttpHeaders header = new HttpHeaders();
-        try {
-            conexion = dataSource.getConnection();
-            InputStream jasperStream = new ClassPathResource(reporte.getRuta()).getInputStream();
-            JasperReport jasperReport = (JasperReport) JRLoader.loadObject(jasperStream);
-            JasperPrint jasperPrint = JasperFillManager.fillReport(jasperReport, reporte.getParametros(), conexion);
-            byte[] pdfBytes = JasperExportManager.exportReportToPdf(jasperPrint);
-            if (jasperPrint.getPages().isEmpty()) {
-                Map<String, String> mensaje = new HashMap<>();
-                mensaje.put("mensaje", "Reporte no tiene pagina para mostrar!!");
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(mensaje);
-            } else {
-                header.setContentType(MediaType.APPLICATION_PDF);
-                ContentDisposition conetenDisposicion = ContentDisposition.builder("inline")
-                        .filename(reporte.getNombre() + ".pdf").build();
-                header.setContentDisposition(conetenDisposicion);
-                header.setContentLength(pdfBytes.length);
-                return new ResponseEntity<>(pdfBytes, header, HttpStatus.OK);
-            }
-        } catch (SQLException ex) {
-            return new ResponseEntity("Error al Generar Informe: " + ex.getMessage(), HttpStatus.CONFLICT);
-        } finally {
-            conexion.close();
-        }
-    }
-
     @PostMapping("/detalle_zona")
     public ResponseEntity<?> reporteDetalleZona(
             @RequestParam("codigoZona") Integer codigoZona,
