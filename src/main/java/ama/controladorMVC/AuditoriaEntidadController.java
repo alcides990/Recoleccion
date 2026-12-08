@@ -151,7 +151,8 @@ public class AuditoriaEntidadController {
         Set<Integer> tiposDocumento = new LinkedHashSet<>();
         for (Map<String, Object> fila : filas) {
             String entidadFila = (String) fila.get("entidad");
-            if (!"CUENTA".equals(entidadFila) && !"USUARIO".equals(entidadFila)) continue;
+            if (!"CUENTA".equals(entidadFila) && !"USUARIO".equals(entidadFila)
+                    && !"CATEGORIA".equals(entidadFila)) continue;
             for (String campo : List.of("antes", "despues")) {
                 Object valor = fila.get(campo);
                 if (valor == null) continue;
@@ -161,10 +162,12 @@ public class AuditoriaEntidadController {
                         agregarCodigo(categorias, datos.get("categoria"));
                         agregarCodigo(usuarios, datos.get("usuario"));
                         agregarCodigo(manzanas, datos.get("manzana"));
-                    } else {
+                    } else if ("USUARIO".equals(entidadFila)) {
                         agregarCodigo(tiposDocumento, datos.get("tipoDocumento"));
                     }
-                    agregarCodigo(estados, datos.get("estado"));
+                    if (!"CATEGORIA".equals(entidadFila)) {
+                        agregarCodigo(estados, datos.get("estado"));
+                    }
                     agregarCodigo(sucursales, datos.get("sucursal"));
                 } catch (JsonProcessingException excepcion) {
                     // JSON no válido: describirRelaciones ya lo deja como texto crudo.
