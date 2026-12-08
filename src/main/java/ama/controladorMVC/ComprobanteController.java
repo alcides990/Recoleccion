@@ -23,6 +23,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import lombok.extern.slf4j.Slf4j;
@@ -544,8 +545,8 @@ public class ComprobanteController {
                 .getUltimoComprobanteCuentaActivo(comprobante.getServicio().getCuentaCorriente(),
                         comprobante.getComprobantePK().getPuntoExpedicionPK().getCodigoSucursal());
 
-        if (!(comprobante.getComprobantePK().getNumeroComprobante() == ultimoComprobanteCuentaActivo.get()
-                .getComprobantePK().getNumeroComprobante())) {
+        if (!Objects.equals(comprobante.getComprobantePK().getNumeroComprobante(),
+                ultimoComprobanteCuentaActivo.get().getComprobantePK().getNumeroComprobante())) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(
                     "Solo se puede anular el ultimo comprobante activo de la cuenta corriente");
         }
