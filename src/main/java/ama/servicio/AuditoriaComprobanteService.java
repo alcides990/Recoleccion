@@ -58,10 +58,12 @@ public class AuditoriaComprobanteService {
                 clave.getCodigoSerie());
     }
 
-    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
-    public String capturarFoto(ComprobantePK clave) {
-        return jdbc.queryForObject("""
-            SELECT JSON_OBJECT(
+    /**
+     * Snapshot completo del comprobante con sus pagos. Es el contrato de "foto" usado por
+     * capturarFoto y registrarModificacion; no cambia el orden ni los campos.
+     */
+    private static final String SNAPSHOT_COMPLETO = """
+            JSON_OBJECT(
                        'numeroComprobante', c.numero_comprobante,
                        'razonSocial', c.razon_social,
                        'fechaEmision', c.fecha_emision,
@@ -97,6 +99,11 @@ public class AuditoriaComprobanteService {
                               AND dp.codigo_sucursal = c.codigo_sucursal
                               AND dp.codigo_tipo_comprobante = c.codigo_tipo_comprobante
                               AND dp.codigo_serie = c.codigo_serie), JSON_ARRAY()))
+            """;
+
+    @Transactional(propagation = Propagation.MANDATORY, readOnly = true)
+    public String capturarFoto(ComprobantePK clave) {
+        return jdbc.queryForObject("SELECT " + SNAPSHOT_COMPLETO + """
               FROM comprobantes c
              WHERE c.numero_comprobante = ? AND c.codigo_punto_expedicion = ?
                AND c.codigo_sucursal = ? AND c.codigo_tipo_comprobante = ?
@@ -118,42 +125,8 @@ public class AuditoriaComprobanteService {
             SELECT 'MODIFICACION', c.numero_comprobante, c.codigo_punto_expedicion,
                    c.codigo_sucursal, c.codigo_tipo_comprobante, c.codigo_serie,
                    c.codigo_timbrado, ?, ?,
-                   JSON_OBJECT(
-                       'numeroComprobante', c.numero_comprobante,
-                       'razonSocial', c.razon_social,
-                       'fechaEmision', c.fecha_emision,
-                       'fechaPago', c.fecha_pago,
-                       'cuentaCorriente', c.cuenta_corriente,
-                       'usuario', c.codigo_usuario,
-                       'categoria', c.codigo_categoria,
-                       'condicionVenta', c.codigo_condicion_venta,
-                       'cobrador', c.codigo_cobrador,
-                       'cantidadDeuda', c.cantidad_deuda,
-                       'cantidadPago', c.cantidad_pago,
-                       'tarifa', c.tarifa,
-                       'recargo', c.recargo,
-                       'saldo', c.saldo,
-                       'totalImporte', c.total_importe,
-                       'periodoPago', c.periodo_pago,
-                       'pagoHasta', c.pago_hasta,
-                       'establecimientoFiscal', c.establecimiento_fiscal,
-                       'puntoExpedicionFiscal', c.punto_expedicion_fiscal,
-                       'numeroTimbradoFiscal', c.numero_timbrado_fiscal,
-                       'inicioVigenciaFiscal', c.inicio_vigencia_fiscal,
-                       'finVigenciaFiscal', c.fin_vigencia_fiscal,
-                       'serieFiscal', c.serie_fiscal,
-                       'estado', c.codigo_estado,
-                       'observacion', c.obs,
-                       'pagos', COALESCE((
-                           SELECT JSON_ARRAYAGG(JSON_OBJECT(
-                                      'codigoMetodoPago', dp.codigo_metodo_pago,
-                                      'importe', dp.importe))
-                             FROM detalle_pago dp
-                            WHERE dp.numero_comprobante = c.numero_comprobante
-                              AND dp.codigo_punto_expedicion = c.codigo_punto_expedicion
-                              AND dp.codigo_sucursal = c.codigo_sucursal
-                              AND dp.codigo_tipo_comprobante = c.codigo_tipo_comprobante
-                              AND dp.codigo_serie = c.codigo_serie), JSON_ARRAY())),
+                   """ + SNAPSHOT_COMPLETO + """
+                   ,
                    JSON_EXTRACT(?, '$')
               FROM comprobantes c
              WHERE c.numero_comprobante = ? AND c.codigo_punto_expedicion = ?
