@@ -7,9 +7,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.servlet.http.HttpSession;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -104,22 +107,129 @@ public class AuditoriaEntidadController {
      * describirRelaciones, que es el punto de N+1 de consultas por fila.
      */
     private List<Map<String, Object>> filasPagina(String sql, Object[] pagina, Integer sucursal) {
-        return jdbc.query(sql, (rs, n) -> {
+        // Fase 1: leer las filas con los JSON crudos, sin traducir todavía.
+        List<Map<String, Object>> filas = jdbc.query(sql, (rs, n) -> {
             Map<String, Object> fila = new LinkedHashMap<>();
-            String entidadFila = rs.getString("entidad");
             fila.put("codigo", rs.getLong("codigo_auditoria"));
             fila.put("fecha", rs.getTimestamp("fecha_evento"));
-            fila.put("entidad", entidadFila);
+            fila.put("entidad", rs.getString("entidad"));
             fila.put("accion", rs.getString("accion"));
             fila.put("identificador", rs.getString("identificador"));
             fila.put("usuario", rs.getString("usuario"));
-            fila.put("antes", describirRelaciones(entidadFila,
-                    rs.getString("datos_antes"), sucursal));
-            fila.put("despues", describirRelaciones(entidadFila,
-                    rs.getString("datos_despues"), sucursal));
+            fila.put("antes", rs.getString("datos_antes"));
+            fila.put("despues", rs.getString("datos_despues"));
             fila.put("motivo", rs.getString("motivo"));
             return fila;
         }, pagina);
+        // Fase 2: resolver en lote los códigos de CUENTA de toda la página.
+        precargarCuentas(filas, sucursal);
+        // Fase 3: traducir cada fila usando la caché y los demás caminos de describirRelaciones.
+        for (Map<String, Object> fila : filas) {
+            String entidadFila = (String) fila.get("entidad");
+            fila.put("antes", describirRelaciones(entidadFila, (String) fila.get("antes"), sucursal));
+            fila.put("despues", describirRelaciones(entidadFila, (String) fila.get("despues"), sucursal));
+        }
+        cacheCuentas.remove();
+        return filas;
+    }
+
+    /**
+     * Caché de traducciones de CUENTA para una página. Se llena en lote antes de traducir las
+     * filas, así cada código se consulta una sola vez por página en lugar de una vez por fila.
+     */
+    private final ThreadLocal<Map<String, String>> cacheCuentas = ThreadLocal.withInitial(HashMap::new);
+
+    /** Recolecta los códigos usados por CUENTA en la página y los resuelve en lote, uno por tabla. */
+    private void precargarCuentas(List<Map<String, Object>> filas, Integer sucursal) {
+        Map<String, String> cache = cacheCuentas.get();
+        cache.clear();
+        Set<Integer> categorias = new LinkedHashSet<>();
+        Set<Integer> estados = new LinkedHashSet<>();
+        Set<Integer> usuarios = new LinkedHashSet<>();
+        Set<Integer> manzanas = new LinkedHashSet<>();
+        Set<Integer> sucursales = new LinkedHashSet<>();
+        for (Map<String, Object> fila : filas) {
+            if (!"CUENTA".equals(fila.get("entidad"))) continue;
+            for (String campo : List.of("antes", "despues")) {
+                Object valor = fila.get(campo);
+                if (valor == null) continue;
+                try {
+                    JsonNode datos = JSON.readTree(valor.toString());
+                    agregarCodigo(categorias, datos.get("categoria"));
+                    agregarCodigo(estados, datos.get("estado"));
+                    agregarCodigo(usuarios, datos.get("usuario"));
+                    agregarCodigo(manzanas, datos.get("manzana"));
+                    agregarCodigo(sucursales, datos.get("sucursal"));
+                } catch (JsonProcessingException excepcion) {
+                    // JSON no válido: describirRelaciones ya lo deja como texto crudo.
+                }
+            }
+        }
+        if (!categorias.isEmpty()) {
+            String lista = marcadores(categorias.size());
+            Object[] args = new Object[categorias.size() + 1];
+            int i = 0;
+            for (Integer c : categorias) args[i++] = c;
+            args[categorias.size()] = sucursal;
+            jdbc.query("SELECT codigo_categoria, CONCAT(categoria, ' — Gs. ', "
+                    + "REPLACE(FORMAT(COALESCE(tarifa, 0), 0), ',', '.')) texto "
+                    + "FROM categorias WHERE codigo_categoria IN (" + lista + ") "
+                    + "AND codigo_sucursal = ?",
+                    rs -> { cache.put("categoria:" + rs.getInt(1), rs.getString(2)); }, args);
+        }
+        if (!estados.isEmpty()) {
+            String lista = marcadores(estados.size());
+            Object[] args = estados.toArray();
+            jdbc.query("SELECT codigo_estado, estado FROM estados WHERE codigo_estado IN (" + lista + ")",
+                    rs -> { cache.put("estado:" + rs.getInt(1), rs.getString(2)); }, args);
+        }
+        if (!usuarios.isEmpty()) {
+            String lista = marcadores(usuarios.size());
+            Object[] args = new Object[usuarios.size() + 1];
+            int i = 0;
+            for (Integer u : usuarios) args[i++] = u;
+            args[usuarios.size()] = sucursal;
+            jdbc.query("SELECT codigo_usuario, TRIM(CONCAT_WS(' ', NULLIF(nombre, ''), NULLIF(apellido, ''))) texto "
+                    + "FROM usuarios WHERE codigo_usuario IN (" + lista + ") AND codigo_sucursal = ?",
+                    rs -> { cache.put("usuario:" + rs.getInt(1), rs.getString(2)); }, args);
+        }
+        if (!sucursales.isEmpty()) {
+            String lista = marcadores(sucursales.size());
+            Object[] args = sucursales.toArray();
+            jdbc.query("SELECT codigo_sucursal, sucursal FROM sucursales WHERE codigo_sucursal IN (" + lista + ")",
+                    rs -> { cache.put("sucursal:" + rs.getInt(1), rs.getString(2)); }, args);
+        }
+        if (!manzanas.isEmpty()) {
+            String lista = marcadores(manzanas.size());
+            Object[] args = new Object[manzanas.size() + 1];
+            int i = 0;
+            for (Integer m : manzanas) args[i++] = m;
+            args[manzanas.size()] = sucursal;
+            jdbc.query("SELECT m.codigo_manzana, CONCAT('Manzana ', m.codigo_manzana, ' - Zona ', "
+                    + "COALESCE(NULLIF(z.zona, ''), z.codigo_zona)) texto FROM manzanas m "
+                    + "LEFT JOIN zonas z ON z.codigo_zona = m.codigo_zona AND z.codigo_sucursal = m.codigo_sucursal "
+                    + "WHERE m.codigo_manzana IN (" + lista + ") AND m.codigo_sucursal = ?",
+                    rs -> { cache.put("manzana:" + rs.getInt(1), rs.getString(2)); }, args);
+        }
+    }
+
+    /** Clave de caché para un campo de CUENTA, o null si el campo no se precarga. */
+    private static String clavePrecarga(String campo, JsonNode valor) {
+        Integer codigo = valor == null || valor.isNull() || !valor.canConvertToInt() ? null : valor.intValue();
+        if (codigo == null) return null;
+        return switch (campo) {
+            case "categoria", "estado", "usuario", "manzana", "sucursal" -> campo + ":" + codigo;
+            default -> null;
+        };
+    }
+
+    private static void agregarCodigo(Set<Integer> destino, JsonNode valor) {
+        if (valor == null || valor.isNull()) return;
+        if (valor.canConvertToInt()) destino.add(valor.intValue());
+    }
+
+    private static String marcadores(int cantidad) {
+        return String.join(",", java.util.Collections.nCopies(cantidad, "?"));
     }
 
     String describirRelaciones(String entidad, String datosJson, Integer sucursal) {
@@ -187,6 +297,12 @@ public class AuditoriaEntidadController {
             Object... parametrosAdicionales) {
         Integer codigo = codigo(datos.get(campo));
         if (codigo == null) return;
+        String clave = clavePrecarga(campo, datos.get(campo));
+        String desdeCache = clave == null ? null : cacheCuentas.get().get(clave);
+        if (desdeCache != null) {
+            datos.put(campo, desdeCache);
+            return;
+        }
         Object[] parametros = new Object[parametrosAdicionales.length + 1];
         parametros[0] = codigo;
         System.arraycopy(parametrosAdicionales, 0, parametros, 1,
