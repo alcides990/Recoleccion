@@ -48,6 +48,8 @@ import java.util.List;
 @RequestMapping("/reporte")
 public class ReportController {
 
+    public static final String RUTA_COMISIONES = "reportes/comisionesPorCobrador.jasper";
+
     @Autowired
     private CiudadService servicioCiudad;
     @Autowired
@@ -276,7 +278,7 @@ public class ReportController {
                         .body(Map.of("mensaje", "Seleccione una comision valida."));
             }
             nombre = "Comisiones - " + comision.getNombreComision();
-            ruta = "reportes/comisionesPorCobrador.jrxml";
+            ruta = RUTA_COMISIONES;
             parametro.put("codigoComision", codigoComision);
             parametro.put("comisionSeleccionada", comision.getNombreComision());
         } else if (grupo.equals("seguimiento")) {
