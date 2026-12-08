@@ -155,12 +155,29 @@ public class AuditoriaComprobanteService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public String registrarImpresion(ComprobantePK clave, Integer usuarioSistema, String formato) {
-        String accion = esPrimeraImpresion(clave) ? "IMPRESION" : "REIMPRESION";
+        String accion = decidirAccionImpresion(contarImpresiones(clave));
         registrar(accion, clave, usuarioSistema, "Formato " + formato);
         return accion;
     }
 
     public boolean esPrimeraImpresion(ComprobantePK clave) {
+        return esPrimeraImpresion(contarImpresiones(clave));
+    }
+
+    /**
+     * Regla pura: la primera impresión registrada es IMPRESION; las siguientes son REIMPRESION.
+     * No consulta ni modifica nada.
+     */
+    static String decidirAccionImpresion(int impresionesPrevias) {
+        return impresionesPrevias == 0 ? "IMPRESION" : "REIMPRESION";
+    }
+
+    private static boolean esPrimeraImpresion(int impresionesPrevias) {
+        return impresionesPrevias == 0;
+    }
+
+    /** Cuenta las impresiones ya registradas para la clave. Solo lectura; no decide nada. */
+    private int contarImpresiones(ComprobantePK clave) {
         Integer impresiones = jdbc.queryForObject("""
             SELECT COUNT(*) FROM auditoria_comprobantes
              WHERE numero_comprobante = ? AND codigo_punto_expedicion = ?
@@ -170,7 +187,7 @@ public class AuditoriaComprobanteService {
                 clave.getPuntoExpedicionPK().getCodigoPuntoExpedicion(),
                 clave.getPuntoExpedicionPK().getCodigoSucursal(), clave.getCodigoTipoComprobante(),
                 clave.getCodigoSerie());
-        return impresiones == null || impresiones == 0;
+        return impresiones == null ? 0 : impresiones;
     }
 
     private String normalizarMotivo(String motivo) {
