@@ -94,7 +94,17 @@ public class AuditoriaEntidadController {
         Object[] pagina = java.util.Arrays.copyOf(parametros, parametros.length + 2);
         pagina[parametros.length] = limite;
         pagina[parametros.length + 1] = inicio;
-        List<Map<String, Object>> filas = jdbc.query(sql, (rs, n) -> {
+        List<Map<String, Object>> filas = filasPagina(sql, pagina, sucursal);
+        return new DataTableResponseV2<>(draw, total == null ? 0 : total,
+                filtrado == null ? 0 : filtrado, filas);
+    }
+
+    /**
+     * Ejecuta la consulta de la página y mapea cada fila. Traduce antes/después con
+     * describirRelaciones, que es el punto de N+1 de consultas por fila.
+     */
+    private List<Map<String, Object>> filasPagina(String sql, Object[] pagina, Integer sucursal) {
+        return jdbc.query(sql, (rs, n) -> {
             Map<String, Object> fila = new LinkedHashMap<>();
             String entidadFila = rs.getString("entidad");
             fila.put("codigo", rs.getLong("codigo_auditoria"));
@@ -110,8 +120,6 @@ public class AuditoriaEntidadController {
             fila.put("motivo", rs.getString("motivo"));
             return fila;
         }, pagina);
-        return new DataTableResponseV2<>(draw, total == null ? 0 : total,
-                filtrado == null ? 0 : filtrado, filas);
     }
 
     String describirRelaciones(String entidad, String datosJson, Integer sucursal) {
