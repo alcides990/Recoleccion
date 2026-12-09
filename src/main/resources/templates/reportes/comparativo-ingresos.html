@@ -38,10 +38,17 @@
                             </select>
                         </div>
                         <div class="col-md-3 col-xl-2">
-                            <label for="comparativoEntidad">Mostrar</label>
-                            <select id="comparativoEntidad" class="form-select" multiple size="4">
-                            </select>
-                            <div class="form-text">Sin selección: total general. Ctrl o Shift para varias.</div>
+                            <label for="comparativoEntidadBoton">Mostrar</label>
+                            <div class="dropdown w-100">
+                                <button id="comparativoEntidadBoton" class="btn btn-outline-secondary w-100 text-start dropdown-toggle"
+                                        type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                        aria-expanded="false">
+                                    <span id="comparativoEntidadResumen">Total general</span>
+                                </button>
+                                <ul id="comparativoEntidadLista" class="dropdown-menu w-100 p-2"
+                                    style="max-height: 320px; overflow-y: auto;">
+                                </ul>
+                            </div>
                         </div>
                         <div class="col-md-3 col-xl-2">
                             <label for="comparativoColorA">Color A</label>
@@ -149,6 +156,6 @@
 
         <footer th:replace="~{layout/layout :: footer}"></footer>
         <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.8/dist/chart.umd.min.js"></script>
-        <script type="module" th:src="@{/js/reportes/comparativo-ingresos.js}"></script>
+        <script type="module" th:src="@{/js/reportes/comparativo-ingresos.js(v=${#dates.createNow().getTime()})}"></script>
     </body>
 </html>

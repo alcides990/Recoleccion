@@ -166,6 +166,44 @@ public class IngresoReporteControllerV2 {
                 periodos.desdeA(), periodos.hastaA(), periodos.desdeB(), periodos.hastaB(), filas));
     }
 
+    /**
+     * PDF del comparativo en una ventana nueva, igual que el resto de reportes. Usa los mismos
+     * datos que la pantalla y aplica la selección de entidades y la métrica elegidas.
+     */
+    @GetMapping("/comparativo/pdf")
+    @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
+    public ResponseEntity<byte[]> comparativoPdf(
+            @RequestParam(defaultValue = "mes") String tipo,
+            @RequestParam(defaultValue = "ZONA") String agrupacion,
+            @RequestParam(required = false) Integer anioA,
+            @RequestParam(required = false) Integer mesA,
+            @RequestParam(required = false) Integer anioB,
+            @RequestParam(required = false) Integer mesB,
+            @RequestParam(required = false) LocalDate desdeA,
+            @RequestParam(required = false) LocalDate hastaA,
+            @RequestParam(required = false) LocalDate desdeB,
+            @RequestParam(required = false) LocalDate hastaB,
+            @RequestParam(required = false) List<String> entidades,
+            @RequestParam(defaultValue = "importe") String metrica)
+            throws net.sf.jasperreports.engine.JRException, java.io.IOException {
+        ResponseEntity<IngresoComparativoResponseV2> datos = comparativoDatos(tipo, agrupacion, anioA, mesA,
+                anioB, mesB, desdeA, hastaA, desdeB, hastaB);
+        if (!datos.getStatusCode().is2xxSuccessful() || datos.getBody() == null) {
+            return ResponseEntity.status(datos.getStatusCode()).build();
+        }
+        java.util.Set<String> seleccion = entidades == null ? java.util.Set.of()
+                : entidades.stream().filter(valor -> valor != null && !valor.isBlank())
+                        .collect(java.util.stream.Collectors.toSet());
+        byte[] pdf = ComparativoIngresosPdf.generar(datos.getBody(), seleccion,
+                "cantidad".equalsIgnoreCase(metrica), usuarioSesion().getSucursal().getNombreSucursal());
+        return ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
+                .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
+                        org.springframework.http.ContentDisposition.inline()
+                                .filename("comparativo-ingresos.pdf").build().toString())
+                .body(pdf);
+    }
+
     private IngresoComparativoFilaV2 filaComparativo(IngresoComparativoProjectionV2 fila) {
         return new IngresoComparativoFilaV2(fila.getSerie(), fila.getPeriodo(), fila.getNombre(),
                 fila.getImporte(), fila.getCantidad());

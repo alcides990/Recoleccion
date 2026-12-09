@@ -119,7 +119,20 @@ $(function () {
 
     /** Entidades seleccionadas en "Mostrar". Vacío significa total general. */
     function entidadesSeleccionadas() {
-        return ($('#comparativoEntidad').val() || []).filter(valor => valor !== '');
+        return $('#comparativoEntidadLista input[type=checkbox]:checked')
+                .map((_, casilla) => casilla.value).get();
+    }
+
+    /** Texto del botón: "Total general" o los nombres marcados (abreviados si son muchos). */
+    function actualizarResumenEntidades() {
+        const seleccion = entidadesSeleccionadas();
+        let texto = 'Total general';
+        if (seleccion.length === 1) {
+            texto = seleccion[0];
+        } else if (seleccion.length > 1) {
+            texto = seleccion.length + ' seleccionados';
+        }
+        $('#comparativoEntidadResumen').text(texto);
     }
 
     function filasFiltradas(serie) {
@@ -133,13 +146,19 @@ $(function () {
     }
 
     function actualizarSelectorEntidades(filas) {
-        const selector = $('#comparativoEntidad');
+        const lista = $('#comparativoEntidadLista');
         const previas = entidadesSeleccionadas();
         const entidades = [...new Set(filas.map(fila => fila.nombre || 'Sin especificar'))].sort();
-        selector.empty();
-        entidades.forEach(nombre => selector.append($('<option>', {value: nombre, text: nombre})));
-        // Conserva solo las selecciones que siguen existiendo tras recargar los datos.
-        selector.val(previas.filter(nombre => entidades.includes(nombre)));
+        lista.empty();
+        entidades.forEach(function (nombre, indice) {
+            const id = 'comparativoEntidad_' + indice;
+            const casilla = $('<input>', {type: 'checkbox', id: id, value: nombre, class: 'form-check-input'})
+                    .prop('checked', previas.includes(nombre));
+            const etiqueta = $('<label>', {class: 'form-check-label', for: id}).text(nombre);
+            lista.append($('<li>', {class: 'px-2 py-1'}).append($('<div>', {class: 'form-check'})
+                    .append(casilla, etiqueta)));
+        });
+        actualizarResumenEntidades();
     }
 
     function mapaPorPeriodo(filas) {
@@ -225,7 +244,8 @@ $(function () {
     function actualizarTabla() {
         const cuerpo = $('#comparativoTablaCuerpo').empty();
         const totales = new Map();
-        (respuestaActual?.filas || []).forEach(function (fila) {
+        // Usa las mismas filas filtradas que el gráfico, para que tabla y gráfico coincidan.
+        [...filasFiltradas('A'), ...filasFiltradas('B')].forEach(function (fila) {
             const nombre = fila.nombre || 'Sin especificar';
             if (!totales.has(nombre)) {
                 totales.set(nombre, {a: 0, b: 0});
@@ -281,7 +301,13 @@ $(function () {
     $('#comparativoTipo, #comparativoAgrupacion, #comparativoMetrica, #comparativoMesA, #comparativoMesB, '
             + '#comparativoAnioA, #comparativoAnioB, #comparativoDesdeA, #comparativoHastaA, '
             + '#comparativoDesdeB, #comparativoHastaB').on('change', cargarComparativo);
-    $('#comparativoEntidad, #comparativoColorA, #comparativoColorB').on('change', function () {
+    $('#comparativoColorA, #comparativoColorB').on('change', function () {
+        redibujarGrafico();
+        actualizarTabla();
+    });
+    // Cada casilla marcada o desmarcada actualiza el botón, el gráfico y la tabla a la vez.
+    $('#comparativoEntidadLista').on('change', 'input[type=checkbox]', function () {
+        actualizarResumenEntidades();
         redibujarGrafico();
         actualizarTabla();
     });
@@ -289,45 +315,17 @@ $(function () {
     cargarComparativo();
 
     /**
-     * Abre una vista imprimible con el resultado filtrado y lanza la impresión del navegador,
-     * que permite "Guardar como PDF". No requiere librerías ni cambios en el servidor.
+     * Abre el PDF generado por el servidor en una ventana nueva, con la misma selección de
+     * periodo, agrupación, métrica y entidades que muestra la pantalla.
      */
     function verEnPdf() {
         if (!respuestaActual) {
-            $('#mensajeComparativoIngresos').html('<div class="alert alert-warning mb-0">'
-                    + 'No hay datos para exportar todavía.</div>');
+            $('#mensajeComparativoIngresos').html('<div class="alert alert-warning mb-0">' + 'No hay datos para exportar todavía.</div>');
             return;
         }
-        const filasA = filasFiltradas('A');
-        const filasB = filasFiltradas('B');
-        const etiquetaA = etiquetaPeriodoSeleccionado(respuestaActual.desdeA, respuestaActual.hastaA);
-        const etiquetaB = etiquetaPeriodoSeleccionado(respuestaActual.desdeB, respuestaActual.hastaB);
-        const seleccion = entidadesSeleccionadas();
-        const titulo = seleccion.length ? seleccion.join(', ') : 'Total general';
-        const filaHtml = fila => '<tr><td>' + $('<span>').text(fila.nombre || 'Sin especificar').html()
-                + '</td><td>' + $('<span>').text(fila.periodo).html() + '</td><td class="num">'
-                + formato(valorFila(fila)) + '</td></tr>';
-        const html = '<!doctype html><html><head><meta charset="utf-8"><title>Comparativo de cobranza</title>'
-                + '<style>body{font-family:sans-serif;font-size:12px}table{width:100%;border-collapse:collapse}'
-                + 'th,td{border-bottom:1px solid #ccc;padding:4px}th{text-align:left}.num{text-align:right}</style>'
-                + '</head><body><h3>Comparativo de cobranza — ' + $('<span>').text(titulo).html() + '</h3>'
-                + '<p>Período A: ' + $('<span>').text(etiquetaA).html() + ' — Total: ' + formato(sumar(filasA)) + '</p>'
-                + '<p>Período B: ' + $('<span>').text(etiquetaB).html() + ' — Total: ' + formato(sumar(filasB)) + '</p>'
-                + '<p>Diferencia: ' + formato(sumar(filasA) - sumar(filasB)) + '</p>'
-                + '<h4>Período A</h4><table><thead><tr><th>Grupo</th><th>Período</th><th class="num">Valor</th></tr></thead><tbody>'
-                + filasA.map(filaHtml).join('') + '</tbody></table>'
-                + '<h4>Período B</h4><table><thead><tr><th>Grupo</th><th>Período</th><th class="num">Valor</th></tr></thead><tbody>'
-                + filasB.map(filaHtml).join('') + '</tbody></table></body></html>';
-        const ventana = window.open('', '_blank');
-        if (!ventana) {
-            $('#mensajeComparativoIngresos').html('<div class="alert alert-danger mb-0">'
-                    + 'El navegador bloqueó la ventana. Permita ventanas emergentes para este sitio.</div>');
-            return;
-        }
-        ventana.document.open();
-        ventana.document.write(html);
-        ventana.document.close();
-        ventana.focus();
-        ventana.print();
+        const datos = parametros();
+        datos.metrica = $('#comparativoMetrica').val();
+        datos.entidades = entidadesSeleccionadas();
+        window.open('/reporte/ingresos-v2/comparativo/pdf?' + $.param(datos, true), '_blank');
     }
 });

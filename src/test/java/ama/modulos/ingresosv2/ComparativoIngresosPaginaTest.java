@@ -19,7 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -50,11 +52,36 @@ class ComparativoIngresosPaginaTest {
     }
 
     @Test
-    void paginaTieneSelectorDeEntidadesMultiple() throws Exception {
+    void paginaTieneDesplegableDeEntidadesConCasillas() throws Exception {
+        // El selector múltiple nativo no funciona bien en móvil: se usa un desplegable con casillas.
         mockMvc.perform(get("/reporte/ingresos-v2/comparativo").session(sesionRoot()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("id=\"comparativoEntidad\"")))
-                .andExpect(content().string(containsString("multiple")));
+                .andExpect(content().string(containsString("id=\"comparativoEntidadBoton\"")))
+                .andExpect(content().string(containsString("id=\"comparativoEntidadLista\"")));
+    }
+
+    @Test
+    void scriptSeCargaConVersionParaNoUsarCacheViejo() throws Exception {
+        // Un módulo JS cacheado por el navegador puede seguir mostrando el PDF viejo.
+        // La URL del script lleva versión para que el navegador cargue siempre la versión actual.
+        mockMvc.perform(get("/reporte/ingresos-v2/comparativo").session(sesionRoot()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("comparativo-ingresos.js?v=")));
+    }
+
+    @Test
+    void pdfDelComparativoSeGeneraComoPdfConSeleccion() throws Exception {
+        // Abre en ventana nueva como los demás reportes: el servidor devuelve un PDF real.
+        var resultado = mockMvc.perform(get("/reporte/ingresos-v2/comparativo/pdf")
+                        .param("tipo", "anio").param("anioA", "2026").param("anioB", "2025")
+                        .param("agrupacion", "ZONA").param("metrica", "importe")
+                        .param("entidades", "Zona Norte")
+                        .session(sesionRoot()))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", containsString("application/pdf")))
+                .andReturn();
+        byte[] contenido = resultado.getResponse().getContentAsByteArray();
+        assertThat(new String(contenido, 0, 4, java.nio.charset.StandardCharsets.US_ASCII)).isEqualTo("%PDF");
     }
 
     @Test
