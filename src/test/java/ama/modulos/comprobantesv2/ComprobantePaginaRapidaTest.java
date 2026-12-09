@@ -74,6 +74,20 @@ class ComprobantePaginaRapidaTest {
     }
 
     @Test
+    void puntoFiscalYCuentaDeLaTablaCoincidenConLasTablasRelacionadas() {
+        // La lista ya no une puntos ni servicios: estos valores deben ser iguales a los de sus tablas.
+        Specification<Comprobante> spec = ComprobanteSpecificationsV2.filtrar(filtroSucursal(1));
+
+        var pagina = rapida.pagina(spec, "fechaPago", true, 0, 100);
+
+        assertThat(pagina).isNotEmpty();
+        assertThat(pagina).allSatisfy(c -> {
+            assertThat(c.getPuntoExpedicionFiscal()).isEqualTo(c.getPuntoExpedicion().getNombrePuntoExpedicion());
+            assertThat(c.getCuentaCorriente()).isEqualTo(c.getServicio().getCuentaCorriente());
+        });
+    }
+
+    @Test
     void ordenPropioSoloAceptaColumnasDeComprobantes() {
         assertThat(ComprobantePaginaRapidaV2.ordenPropio("fechaPago")).isTrue();
         assertThat(ComprobantePaginaRapidaV2.ordenPropio("servicio.cuentaCorriente")).isFalse();

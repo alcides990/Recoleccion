@@ -116,8 +116,9 @@ public class ComprobanteTablaControllerV2 {
                 FormateadorNumeroComprobante.numeroFiscal(comprobante),
                 FormateadorNumeroComprobante.serieFiscal(comprobante),
                 comprobante.getTipoComprobante().getNombreTipoComprobante(),
-                comprobante.getPuntoExpedicion().getNombrePuntoExpedicion(),
-                comprobante.getServicio().getCuentaCorriente(),
+                // Punto fiscal y cuenta vienen de la propia tabla de comprobantes (sin joins).
+                comprobante.getPuntoExpedicionFiscal(),
+                comprobante.getCuentaCorriente(),
                 comprobante.getRazonSocial(),
                 comprobante.getFechaPago(),
                 BigDecimal.valueOf(comprobante.getTarifa()),

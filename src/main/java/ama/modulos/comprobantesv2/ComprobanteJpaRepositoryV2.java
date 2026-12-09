@@ -39,11 +39,12 @@ public interface ComprobanteJpaRepositoryV2 extends JpaRepository<Comprobante, C
     Optional<Comprobante> findFirstByServicio_CuentaCorrienteAndComprobantePK_PuntoExpedicionPK_CodigoSucursalAndEstado_CodigoEstadoOrderByFechaEmisionDesc(
             String cuentaCorriente, Integer codigoSucursal, Integer codigoEstado);
 
+    // La lista solo muestra tipo y estado; punto, cuenta y razón social vienen de comprobantes.
     @Override
-    @EntityGraph(attributePaths = {"puntoExpedicion", "tipoComprobante", "servicio", "usuario", "estado"})
+    @EntityGraph(attributePaths = {"tipoComprobante", "estado"})
     Page<Comprobante> findAll(Specification<Comprobante> specification, Pageable pageable);
 
     @Override
-    @EntityGraph(attributePaths = {"puntoExpedicion", "tipoComprobante", "servicio", "usuario", "estado"})
+    @EntityGraph(attributePaths = {"tipoComprobante", "estado"})
     List<Comprobante> findAll(Specification<Comprobante> specification);
 }
