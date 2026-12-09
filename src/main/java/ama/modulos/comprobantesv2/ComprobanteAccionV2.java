@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Max;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import jakarta.validation.Valid;
 import lombok.Data;
 
 @Data
@@ -25,6 +24,7 @@ public class ComprobanteAccionV2 {
     private LocalDate pagoDesde;
     private Integer codigoEstado;
     private Integer codigoCobrador;
+    private Integer codigoComision;
     private Integer codigoCategoria;
     private Integer codigoCondicionVenta;
     @Size(max = 255) private String razonSocial;
@@ -35,6 +35,8 @@ public class ComprobanteAccionV2 {
     @DecimalMin("0") private BigDecimal recargo;
     @DecimalMin("0") private BigDecimal totalImporte;
     @DecimalMin("0") private BigDecimal saldo;
-    private List<@Valid DetallePagoV2> pagos;
+    // Sin @Valid en cascada: el importe mayor a cero solo aplica si hay pagos (no en anulados).
+    // El controlador valida cada pago cuando corresponde.
+    private List<DetallePagoV2> pagos;
     @Size(max = 500) private String observacion;
 }

@@ -199,6 +199,11 @@ public class AuditoriaComprobanteController {
                      WHERE codigo_cobrador = ? AND codigo_sucursal = ?
                      LIMIT 1
                     """, sucursal);
+            reemplazar(datos, "comision", """
+                    SELECT nombre_comision FROM comisiones
+                     WHERE codigo_comision = ?
+                     LIMIT 1
+                    """);
             reemplazar(datos, "condicionVenta", """
                     SELECT condicion_venta FROM condiciones_venta
                      WHERE codigo_condicion_venta = ?

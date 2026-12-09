@@ -2,7 +2,9 @@ package ama.modulos.comprobantesv2;
 
 import ama.dominio.Comprobante;
 import ama.dominio.ComprobantePK;
+import ama.dao.ComisionDao;
 import ama.dominio.Cobrador;
+import ama.dominio.Comision;
 import ama.dominio.Categoria;
 import ama.dominio.CondicionVenta;
 import ama.dominio.Estado;
@@ -78,13 +80,16 @@ public class ComprobanteAccionControllerV2 {
     private final AuditoriaComprobanteService auditoria;
     private final ServicioService servicios;
     private final UsuarioDao usuarios;
+    private final ComisionDao comisiones;
 
     public ComprobanteAccionControllerV2(ComprobanteJpaRepositoryV2 comprobantes,
             CobradorJpaRepositoryV2 cobradores, EstadoJpaRepositoryV2 estados,
             CategoriaDao categorias, CondicionVentaDao condicionesVenta, MetodoPagoDao metodosPago,
             DetallePagoJpaRepositoryV2 detallesPago, HttpSession session, DataSource dataSource,
             MontoEnLetrasService montoEnLetras, DetalleTimbradoDao detallesTimbrado,
-            AuditoriaComprobanteService auditoria, ServicioService servicios, UsuarioDao usuarios) {
+            AuditoriaComprobanteService auditoria, ServicioService servicios, UsuarioDao usuarios,
+            ComisionDao comisiones) {
+        this.comisiones = comisiones;
         this.comprobantes = comprobantes;
         this.cobradores = cobradores;
         this.estados = estados;
@@ -245,6 +250,11 @@ public class ComprobanteAccionControllerV2 {
             return ResponseEntity.badRequest().body(Map.of("mensaje",
                     "Un comprobante activo debe tener una cantidad de pago mayor que cero."));
         }
+        if (solicitud.getCantidadPago() == 0) {
+            // Igual que en la creación: un comprobante sin pagos no genera movimiento de caja.
+            solicitud.setPagos(new ArrayList<>());
+            solicitud.setRecargo(BigDecimal.ZERO);
+        }
         if (estadoActivo && solicitud.getPagos().isEmpty()) {
             return ResponseEntity.badRequest().body(Map.of("mensaje",
                     "Agregue al menos un medio de pago para activar el comprobante."));
@@ -254,6 +264,13 @@ public class ComprobanteAccionControllerV2 {
                 || cobrador.getEstado() == null || !Objects.equals(cobrador.getEstado().getCodigoEstado(), 1)
                 || !Objects.equals(cobrador.getSucursal().getCodigoSucursal(), usuario.getSucursal().getCodigoSucursal())) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "Seleccione un cobrador activo de su sucursal."));
+        }
+        Comision comision = null;
+        if (solicitud.getCodigoComision() != null) {
+            comision = comisiones.findById(solicitud.getCodigoComision()).orElse(null);
+            if (comision == null) {
+                return ResponseEntity.badRequest().body(Map.of("mensaje", "La comisión seleccionada no es válida."));
+            }
         }
         Categoria categoria = cambiaCuenta ? servicioDestino.getCategoria()
                 : categorias.findById(solicitud.getCodigoCategoria()).orElse(null);
@@ -306,6 +323,9 @@ public class ComprobanteAccionControllerV2 {
         comprobante.setSaldo(solicitud.getSaldo().doubleValue());
         comprobante.setEstado(estado);
         comprobante.setCobrador(cobrador);
+        if (comision != null) {
+            comprobante.setComision(comision);
+        }
         comprobante.setCategoria(categoria);
         comprobante.setCondicionVenta(condicionVenta);
         comprobante.setObs(limpiar(solicitud.getObservacion()));
@@ -441,7 +461,9 @@ public class ComprobanteAccionControllerV2 {
                 c.getEstado().getCodigoEstado(), c.getCobrador().getNombreCompleto(), c.getCobrador().getCodigoCobrador(),
                 c.getCategoria().getNombreCategoria(), c.getCategoria().getCodigoCategoria(),
                 c.getCondicionVenta().getCondicionVenta(), c.getCondicionVenta().getCodigoCondicionVenta(),
-                c.getObs(), pagos);
+                c.getObs(), pagos,
+                c.getComision() == null ? null : c.getComision().getCodigoComision(),
+                c.getComision() == null ? null : c.getComision().getNombreComision());
     }
 
     private void actualizarDetallePago(Comprobante comprobante, List<DetallePagoV2> pagos,

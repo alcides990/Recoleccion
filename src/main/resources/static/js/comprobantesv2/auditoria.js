@@ -5,7 +5,7 @@ $(function () {
         numeroComprobante: 'Número de comprobante',
         razonSocial: 'Razón social', fechaEmision: 'Fecha de emisión', fechaPago: 'Fecha de pago',
         cuentaCorriente: 'Cuenta corriente', usuario: 'Usuario', categoria: 'Categoría',
-        condicionVenta: 'Condición de venta', cobrador: 'Cobrador', cantidadDeuda: 'Cantidad de deuda',
+        condicionVenta: 'Condición de venta', cobrador: 'Cobrador', comision: 'Comisión', cantidadDeuda: 'Cantidad de deuda',
         cantidadPago: 'Cantidad pagada', tarifa: 'Tarifa', recargo: 'Recargo', saldo: 'Saldo',
         totalImporte: 'Importe total', periodoPago: 'Período de pago', pagoHasta: 'Pago hasta',
         establecimientoFiscal: 'Establecimiento fiscal', puntoExpedicionFiscal: 'Punto de expedición fiscal',

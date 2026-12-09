@@ -85,7 +85,7 @@ class AuditoriaComprobanteServiceCaracterizacionTest {
     void capturarFotoDevuelveJsonConLosCamposDelComprobante() {
         String json = auditoria.capturarFoto(claveExistente());
 
-        assertThat(json).contains("\"numeroComprobante\"").contains("\"pagos\"");
+        assertThat(json).contains("\"numeroComprobante\"").contains("\"pagos\"").contains("\"comision\"");
     }
 
     @Test

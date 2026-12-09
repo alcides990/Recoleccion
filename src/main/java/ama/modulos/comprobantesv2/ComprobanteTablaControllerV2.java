@@ -1,5 +1,6 @@
 package ama.modulos.comprobantesv2;
 
+import ama.dao.ComisionDao;
 import ama.dominio.UsuarioSistema;
 import ama.dominio.Comprobante;
 import ama.dominio.ComprobantePK;
@@ -34,11 +35,13 @@ public class ComprobanteTablaControllerV2 {
     private final CategoriaService categorias;
     private final CondicionVentaService condicionesVenta;
     private final MetodoPagoService metodosPago;
+    private final ComisionDao comisiones;
     private final HttpSession session;
     public ComprobanteTablaControllerV2(ComprobanteJpaRepositoryV2 comprobantes,
             CobradorJpaRepositoryV2 cobradores, EstadoJpaRepositoryV2 estados,
             CategoriaService categorias, CondicionVentaService condicionesVenta,
-            MetodoPagoService metodosPago, HttpSession session) {
+            MetodoPagoService metodosPago, ComisionDao comisiones, HttpSession session) {
+        this.comisiones = comisiones;
         this.comprobantes = comprobantes;
         this.cobradores = cobradores;
         this.estados = estados;
@@ -58,6 +61,10 @@ public class ComprobanteTablaControllerV2 {
         model.addAttribute("categoriasEdicion", categorias.listar(usuario.getSucursal()));
         model.addAttribute("condicionesVentaEdicion", condicionesVenta.listar());
         model.addAttribute("metodosPagoEdicion", metodosPago.listar());
+        List<ama.dominio.Comision> listaComisiones = new java.util.ArrayList<>();
+        comisiones.findAll().forEach(listaComisiones::add);
+        listaComisiones.sort(java.util.Comparator.comparing(ama.dominio.Comision::getCodigoComision));
+        model.addAttribute("comisionesEdicion", listaComisiones);
         return "comprobantesv2/lista";
     }
     @PostMapping("/tabla") @ResponseBody

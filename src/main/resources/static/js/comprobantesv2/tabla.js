@@ -310,6 +310,7 @@ $(function () {
         $('#editarSaldoV2').val(detalle.saldo ?? 0);
         $('#editarEstadoV2').val(String(detalle.codigoEstado || ''));
         $('#editarCobradorV2').val(String(detalle.codigoCobrador || ''));
+        $('#editarComisionV2').val(String(detalle.codigoComision || ''));
         $('#editarCategoriaV2').val(String(detalle.codigoCategoria || '')).trigger('change');
         $('#editarCondicionVentaV2').val(String(detalle.codigoCondicionVenta || ''));
         cargarPagosEdicion(detalle.pagos);
@@ -360,6 +361,7 @@ $(function () {
             saldo: Number($('#editarSaldoV2').val()),
             codigoEstado: Number($('#editarEstadoV2').val()),
             codigoCobrador: Number($('#editarCobradorV2').val()),
+            codigoComision: Number($('#editarComisionV2').val()) || null,
             codigoCategoria: Number($('#editarCategoriaV2').val()),
             codigoCondicionVenta: Number($('#editarCondicionVentaV2').val()),
             pagos: pagos,

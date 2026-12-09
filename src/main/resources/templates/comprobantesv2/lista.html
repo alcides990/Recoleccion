@@ -132,6 +132,15 @@
                                     </select>
                                 </div>
                             </div>
+                            <div class="col-md-3">
+                                <label for="editarComisionV2">Comisión</label>
+                                <select id="editarComisionV2" class="form-select">
+                                    <option value="">Sin comisión</option>
+                                    <option th:each="comision : ${comisionesEdicion}"
+                                            th:value="${comision.codigoComision}"
+                                            th:text="${comision.nombreComision}"></option>
+                                </select>
+                            </div>
                             <div class="col-md-6">
                                 <label for="editarCobradorV2">Cobrador</label>
                                 <div class="editar-v2-input-wrap">

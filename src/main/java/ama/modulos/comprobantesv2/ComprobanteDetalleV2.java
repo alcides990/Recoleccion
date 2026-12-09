@@ -39,4 +39,6 @@ public class ComprobanteDetalleV2 {
     private Integer codigoCondicionVenta;
     private String observacion;
     private List<DetallePagoV2> pagos;
+    private Integer codigoComision;
+    private String comision;
 }
