@@ -90,11 +90,9 @@ public class ComprobanteTablaControllerV2 {
         Sort.Direction sentido = "asc".equalsIgnoreCase(direccion) ? Sort.Direction.ASC : Sort.Direction.DESC;
         Specification<Comprobante> especificacion = ComprobanteSpecificationsV2.filtrar(filtro);
         Specification<Comprobante> alcanceSucursal = (root, query, cb) -> cb.equal(root.get("comprobantePK").get("puntoExpedicionPK").get("codigoSucursal"), filtro.getSucursal());
-        // Sin filtros que requieran joins y con orden propio: paginar en dos pasos (claves, luego datos).
-        boolean usaJoins = (filtro.getNombre() != null && !filtro.getNombre().isBlank())
-                || (filtro.getCuenta() != null && !filtro.getCuenta().isBlank())
-                || (filtro.getDocumento() != null && !filtro.getDocumento().isBlank());
-        if (!usaJoins && ComprobantePaginaRapidaV2.ordenPropio(filtro.getOrden())) {
+        // Con orden propio de comprobantes: paginar en dos pasos (claves, luego datos). Los filtros
+        // que requieren usuario se aplican en la consulta de claves y la carga completa solo es de la página.
+        if (ComprobantePaginaRapidaV2.ordenPropio(filtro.getOrden())) {
             var filas = paginaRapida.pagina(especificacion, filtro.getOrden(),
                     sentido == Sort.Direction.DESC, filtro.getOffset(), filtro.getLimit());
             long filtrados = paginaRapida.contar(especificacion);

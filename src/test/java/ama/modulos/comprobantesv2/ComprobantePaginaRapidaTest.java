@@ -74,6 +74,22 @@ class ComprobantePaginaRapidaTest {
     }
 
     @Test
+    void filtrosConUsuarioOCuentaDevuelvenLasMismasFilasQueLaConsultaOriginal() {
+        ComprobanteFiltroV2 cuenta = filtroSucursal(1);
+        cuenta.setCuenta("31");
+        ComprobanteFiltroV2 documento = filtroSucursal(1);
+        documento.setDocumento("1");
+        ComprobanteFiltroV2 nombre = filtroSucursal(1);
+        nombre.setNombre("a");
+
+        for (ComprobanteFiltroV2 filtro : List.of(cuenta, documento, nombre)) {
+            Specification<Comprobante> spec = ComprobanteSpecificationsV2.filtrar(filtro);
+            assertThat(clavesRapida(spec, 0, 10)).isEqualTo(clavesOriginal(spec, 0, 10));
+            assertThat(rapida.contar(spec)).isEqualTo(comprobantes.findAll(spec, PageRequest.of(0, 1)).getTotalElements());
+        }
+    }
+
+    @Test
     void puntoFiscalYCuentaDeLaTablaCoincidenConLasTablasRelacionadas() {
         // La lista ya no une puntos ni servicios: estos valores deben ser iguales a los de sus tablas.
         Specification<Comprobante> spec = ComprobanteSpecificationsV2.filtrar(filtroSucursal(1));

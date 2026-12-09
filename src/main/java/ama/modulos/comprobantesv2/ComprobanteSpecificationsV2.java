@@ -17,7 +17,8 @@ public final class ComprobanteSpecificationsV2 {
             if (f.getSerie() != null) p.add(cb.equal(root.get("comprobantePK").get("codigoSerie"), f.getSerie()));
             if (f.getNumero() != null) p.add(cb.equal(root.get("comprobantePK").get("numeroComprobante"), f.getNumero()));
             if (f.getEstado() != null) p.add(cb.equal(root.get("estado").get("codigoEstado"), f.getEstado()));
-            like(cb, p, root.get("servicio").get("cuentaCorriente"), f.getCuenta());
+            // La cuenta corriente está en la propia tabla de comprobantes: no hace falta unir servicios.
+            like(cb, p, root.get("cuentaCorriente"), f.getCuenta());
             like(cb, p, root.get("usuario").get("numeroDocumento"), f.getDocumento());
             if (f.getNombre() != null && !f.getNombre().isBlank()) {
                 String v = "%" + f.getNombre().trim().toLowerCase() + "%";
