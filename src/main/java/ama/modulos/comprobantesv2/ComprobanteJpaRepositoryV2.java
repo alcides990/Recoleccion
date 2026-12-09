@@ -11,6 +11,7 @@ import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import java.util.List;
 import java.util.Optional;
 
 public interface ComprobanteJpaRepositoryV2 extends JpaRepository<Comprobante, ComprobantePK>, JpaSpecificationExecutor<Comprobante> {
@@ -41,4 +42,8 @@ public interface ComprobanteJpaRepositoryV2 extends JpaRepository<Comprobante, C
     @Override
     @EntityGraph(attributePaths = {"puntoExpedicion", "tipoComprobante", "servicio", "usuario", "estado"})
     Page<Comprobante> findAll(Specification<Comprobante> specification, Pageable pageable);
+
+    @Override
+    @EntityGraph(attributePaths = {"puntoExpedicion", "tipoComprobante", "servicio", "usuario", "estado"})
+    List<Comprobante> findAll(Specification<Comprobante> specification);
 }
