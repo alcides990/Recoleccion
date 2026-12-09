@@ -117,10 +117,15 @@ $(function () {
         return datos;
     }
 
+    /** Entidades seleccionadas en "Mostrar". Vacío significa total general. */
+    function entidadesSeleccionadas() {
+        return ($('#comparativoEntidad').val() || []).filter(valor => valor !== '');
+    }
+
     function filasFiltradas(serie) {
-        const entidad = $('#comparativoEntidad').val();
+        const seleccion = new Set(entidadesSeleccionadas());
         return (respuestaActual?.filas || []).filter(fila => fila.serie === serie
-            && (!entidad || fila.nombre === entidad));
+            && (seleccion.size === 0 || seleccion.has(fila.nombre)));
     }
 
     function sumar(filas) {
@@ -129,13 +134,12 @@ $(function () {
 
     function actualizarSelectorEntidades(filas) {
         const selector = $('#comparativoEntidad');
-        const actual = selector.val();
+        const previas = entidadesSeleccionadas();
         const entidades = [...new Set(filas.map(fila => fila.nombre || 'Sin especificar'))].sort();
-        selector.empty().append($('<option>', {value: '', text: 'Total general'}));
+        selector.empty();
         entidades.forEach(nombre => selector.append($('<option>', {value: nombre, text: nombre})));
-        if (actual && entidades.includes(actual)) {
-            selector.val(actual);
-        }
+        // Conserva solo las selecciones que siguen existiendo tras recargar los datos.
+        selector.val(previas.filter(nombre => entidades.includes(nombre)));
     }
 
     function mapaPorPeriodo(filas) {
@@ -281,5 +285,49 @@ $(function () {
         redibujarGrafico();
         actualizarTabla();
     });
+    $('#comparativoVerPdf').on('click', verEnPdf);
     cargarComparativo();
+
+    /**
+     * Abre una vista imprimible con el resultado filtrado y lanza la impresión del navegador,
+     * que permite "Guardar como PDF". No requiere librerías ni cambios en el servidor.
+     */
+    function verEnPdf() {
+        if (!respuestaActual) {
+            $('#mensajeComparativoIngresos').html('<div class="alert alert-warning mb-0">'
+                    + 'No hay datos para exportar todavía.</div>');
+            return;
+        }
+        const filasA = filasFiltradas('A');
+        const filasB = filasFiltradas('B');
+        const etiquetaA = etiquetaPeriodoSeleccionado(respuestaActual.desdeA, respuestaActual.hastaA);
+        const etiquetaB = etiquetaPeriodoSeleccionado(respuestaActual.desdeB, respuestaActual.hastaB);
+        const seleccion = entidadesSeleccionadas();
+        const titulo = seleccion.length ? seleccion.join(', ') : 'Total general';
+        const filaHtml = fila => '<tr><td>' + $('<span>').text(fila.nombre || 'Sin especificar').html()
+                + '</td><td>' + $('<span>').text(fila.periodo).html() + '</td><td class="num">'
+                + formato(valorFila(fila)) + '</td></tr>';
+        const html = '<!doctype html><html><head><meta charset="utf-8"><title>Comparativo de cobranza</title>'
+                + '<style>body{font-family:sans-serif;font-size:12px}table{width:100%;border-collapse:collapse}'
+                + 'th,td{border-bottom:1px solid #ccc;padding:4px}th{text-align:left}.num{text-align:right}</style>'
+                + '</head><body><h3>Comparativo de cobranza — ' + $('<span>').text(titulo).html() + '</h3>'
+                + '<p>Período A: ' + $('<span>').text(etiquetaA).html() + ' — Total: ' + formato(sumar(filasA)) + '</p>'
+                + '<p>Período B: ' + $('<span>').text(etiquetaB).html() + ' — Total: ' + formato(sumar(filasB)) + '</p>'
+                + '<p>Diferencia: ' + formato(sumar(filasA) - sumar(filasB)) + '</p>'
+                + '<h4>Período A</h4><table><thead><tr><th>Grupo</th><th>Período</th><th class="num">Valor</th></tr></thead><tbody>'
+                + filasA.map(filaHtml).join('') + '</tbody></table>'
+                + '<h4>Período B</h4><table><thead><tr><th>Grupo</th><th>Período</th><th class="num">Valor</th></tr></thead><tbody>'
+                + filasB.map(filaHtml).join('') + '</tbody></table></body></html>';
+        const ventana = window.open('', '_blank');
+        if (!ventana) {
+            $('#mensajeComparativoIngresos').html('<div class="alert alert-danger mb-0">'
+                    + 'El navegador bloqueó la ventana. Permita ventanas emergentes para este sitio.</div>');
+            return;
+        }
+        ventana.document.open();
+        ventana.document.write(html);
+        ventana.document.close();
+        ventana.focus();
+        ventana.print();
+    }
 });

@@ -39,9 +39,9 @@
                         </div>
                         <div class="col-md-3 col-xl-2">
                             <label for="comparativoEntidad">Mostrar</label>
-                            <select id="comparativoEntidad" class="form-select">
-                                <option value="">Total general</option>
+                            <select id="comparativoEntidad" class="form-select" multiple size="4">
                             </select>
+                            <div class="form-text">Sin selección: total general. Ctrl o Shift para varias.</div>
                         </div>
                         <div class="col-md-3 col-xl-2">
                             <label for="comparativoColorA">Color A</label>
@@ -95,6 +95,12 @@
                     </div>
 
                     <div id="mensajeComparativoIngresos" class="mt-2" aria-live="polite"></div>
+
+                    <div class="d-flex justify-content-end mt-2">
+                        <button id="comparativoVerPdf" type="button" class="btn btn-outline-primary btn-sm">
+                            <i class="fa-solid fa-file-pdf"></i> Ver en PDF
+                        </button>
+                    </div>
 
                     <div class="ingresos-v2-chart-wrap comparativo-chart-wrap">
                         <canvas id="graficoComparativoIngresos" aria-label="Gráfico comparativo de cobranza"></canvas>
