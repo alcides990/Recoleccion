@@ -476,16 +476,51 @@
                     <form id="frm-comisiones" th:action="@{/reporte/ingresos}" method="post">
                         <input type="hidden" name="grupo" value="comision">
                         <div class="modal-body reporte-modal-body">
-                            <p class="reporte-modal-descripcion">Indique el per&#237;odo para calcular las comisiones agrupadas por cobrador.</p>
+                            <p class="reporte-modal-descripcion">Indique el per&#237;odo. Sin marcar comisiones o cobradores se incluyen todos, agrupados por comisi&#243;n y cobrador.</p>
                             <div class="row g-3">
                                 <div class="col-12">
-                                    <label class="form-label" for="comisiones-selector">Comisi&#243;n</label>
-                                    <select class="form-select" id="comisiones-selector" name="codigoComision" required>
-                                        <option value="" selected disabled>Seleccione una comisi&#243;n</option>
-                                        <option th:each="comision : ${comisiones}"
-                                                th:value="${comision.codigoComision}"
-                                                th:text="${comision.nombreComision + ' - ' + comision.comision}"></option>
-                                    </select>
+                                    <label class="form-label" for="comisiones-entidad-boton">Comisiones</label>
+                                    <div class="dropdown w-100">
+                                        <button id="comisiones-entidad-boton" class="btn btn-outline-secondary w-100 text-start dropdown-toggle"
+                                                type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                                aria-expanded="false">
+                                            <span id="comisiones-entidad-resumen">Todas las comisiones</span>
+                                        </button>
+                                        <ul id="comisiones-selector" class="dropdown-menu w-100 p-2"
+                                            style="max-height: 280px; overflow-y: auto;">
+                                            <li class="px-2 pb-2 border-bottom">
+                                                <button type="button" class="btn btn-link btn-sm p-0 deseleccionar-todos"
+                                                        data-destino="#comisiones-selector">Deseleccionar todas</button>
+                                            </li>
+                                            <li class="px-2 text-muted small">Cargando comisiones...</li>
+                                        </ul>
+                                    </div>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label" for="comisiones-cobrador-boton">Cobradores</label>
+                                    <div class="dropdown w-100">
+                                        <button id="comisiones-cobrador-boton" class="btn btn-outline-secondary w-100 text-start dropdown-toggle"
+                                                type="button" data-bs-toggle="dropdown" data-bs-auto-close="outside"
+                                                aria-expanded="false">
+                                            <span id="comisiones-cobrador-resumen">Todos los cobradores</span>
+                                        </button>
+                                        <ul id="comisiones-cobrador-lista" class="dropdown-menu w-100 p-2"
+                                            style="max-height: 280px; overflow-y: auto;">
+                                            <li class="px-2 pb-2 border-bottom">
+                                                <button type="button" class="btn btn-link btn-sm p-0 deseleccionar-todos"
+                                                        data-destino="#comisiones-cobrador-lista">Deseleccionar todos</button>
+                                            </li>
+                                            <li th:each="cobrador : ${cobradores}" class="px-2">
+                                                <div class="form-check">
+                                                    <input class="form-check-input" type="checkbox"
+                                                           th:id="${'comisiones-cobrador-' + cobrador.codigoCobrador}"
+                                                           th:value="${cobrador.codigoCobrador}">
+                                                    <label class="form-check-label" th:for="${'comisiones-cobrador-' + cobrador.codigoCobrador}"
+                                                           th:text="${cobrador.nombreCompleto}"></label>
+                                                </div>
+                                            </li>
+                                        </ul>
+                                    </div>
                                 </div>
                                 <div class="col-sm-6">
                                     <label class="form-label" for="comisiones-desde">Desde</label>
@@ -555,23 +590,60 @@
             $('#ingresos-modal').on('shown.bs.modal', actualizarSeguimientoCobrador);
             actualizarSeguimientoCobrador();
 
+            function seleccionadosComisionesReporte(selector) {
+                return $(selector + ' input[type=checkbox]:checked').map((_, casilla) => casilla.value).get();
+            }
+
+            function actualizarResumenComisionesReporte() {
+                const comisiones = seleccionadosComisionesReporte('#comisiones-selector');
+                const cobradores = seleccionadosComisionesReporte('#comisiones-cobrador-lista');
+                $('#comisiones-entidad-resumen').text(comisiones.length === 0 ? 'Todas las comisiones'
+                        : comisiones.length === 1 ? $('#comisiones-selector input:checked').next('label').text()
+                        : comisiones.length + ' comisiones seleccionadas');
+                $('#comisiones-cobrador-resumen').text(cobradores.length === 0 ? 'Todos los cobradores'
+                        : cobradores.length === 1 ? $('#comisiones-cobrador-lista input:checked').next('label').text()
+                        : cobradores.length + ' cobradores seleccionados');
+            }
+
+            /** Vacía una lista conservando el botón "Deseleccionar" (primer ítem). */
+            function vaciarListaConservandoAccion(lista) {
+                lista.children().not(':has(.deseleccionar-todos)').remove();
+            }
+
+            /** Desmarca todas las casillas de la lista indicada y actualiza el resumen. */
+            $(document).on('click', '.deseleccionar-todos', function (evento) {
+                evento.preventDefault();
+                evento.stopPropagation();
+                $($(this).data('destino') + ' input[type=checkbox]').prop('checked', false);
+                actualizarResumenComisionesReporte();
+            });
+
             function cargarComisionesReporte() {
-                const selector = $('#comisiones-selector');
-                selector.prop('disabled', true).html('<option value="">Cargando comisiones...</option>');
+                const lista = $('#comisiones-selector');
+                const previas = seleccionadosComisionesReporte('#comisiones-selector');
+                vaciarListaConservandoAccion(lista);
+                lista.append('<li class="px-2 text-muted small">Cargando comisiones...</li>');
                 $.getJSON('/reporte/comisiones').done((comisiones) => {
-                    selector.empty().append('<option value="" selected disabled>Seleccione una comisi&oacute;n</option>');
+                    vaciarListaConservandoAccion(lista);
                     comisiones.forEach((comision) => {
+                        const id = 'comisiones-comision-' + comision.codigoComision;
                         const texto = [comision.nombreComision, comision.comision].filter(Boolean).join(' - ');
-                        selector.append($('<option>', {value: comision.codigoComision, text: texto}));
+                        const casilla = $('<input>', {type: 'checkbox', id: id, value: comision.codigoComision, class: 'form-check-input'})
+                                .prop('checked', previas.includes(String(comision.codigoComision)));
+                        const etiqueta = $('<label>', {class: 'form-check-label', for: id}).text(texto);
+                        lista.append($('<li>', {class: 'px-2'}).append($('<div>', {class: 'form-check'}).append(casilla, etiqueta)));
                     });
                     if (!comisiones.length) {
-                        selector.html('<option value="">No existen comisiones registradas</option>');
+                        lista.append('<li class="px-2 text-muted small">No existen comisiones registradas</li>');
                     }
+                    actualizarResumenComisionesReporte();
                 }).fail(() => {
-                    selector.html('<option value="">No fue posible cargar las comisiones</option>');
-                }).always(() => selector.prop('disabled', false));
+                    vaciarListaConservandoAccion(lista);
+                    lista.append('<li class="px-2 text-danger small">No fue posible cargar las comisiones</li>');
+                });
             }
             $('#comisiones-modal').on('shown.bs.modal', cargarComisionesReporte);
+            $('#comisiones-selector, #comisiones-cobrador-lista').on('change', 'input[type=checkbox]', actualizarResumenComisionesReporte);
 
             $('#frm-facturas-omitidas').on('submit', (event)=> {
                 event.preventDefault();
@@ -591,6 +663,10 @@
                         ? '#contenedor-alertas-comisiones' : '#contenedor-alertas-ingresos';
                 const url = formulario.id === 'frm-ingresos' && datos.grupo === 'categoria'
                         ? '/reporte/cobranza-categoria' : '/reporte/ingresos';
+                if (formulario.id === 'frm-comisiones') {
+                    datos.codigoComision = seleccionadosComisionesReporte('#comisiones-selector').join(',');
+                    datos.codigoCobradores = seleccionadosComisionesReporte('#comisiones-cobrador-lista').join(',');
+                }
                 if (datos.grupo === 'categoria') {
                     delete datos['ingresos-desde'];
                     delete datos['ingresos-hasta'];

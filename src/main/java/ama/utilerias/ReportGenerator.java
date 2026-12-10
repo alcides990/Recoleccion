@@ -11,6 +11,7 @@ import net.sf.jasperreports.engine.JasperPrint;
 import net.sf.jasperreports.engine.JasperReport;
 import net.sf.jasperreports.engine.JasperCompileManager;
 import net.sf.jasperreports.engine.util.JRLoader;
+import net.sf.jasperreports.engine.util.JRSaver;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
@@ -66,6 +67,21 @@ public class ReportGenerator {
             } catch (SQLException ex) {
                 log.warn("No se pudo cerrar la conexion del reporte '{}'", reporte.getNombre(), ex);
             }
+        }
+    }
+
+    /**
+     * Compila un .jrxml del classpath y escribe el .jasper resultante en la carpeta indicada.
+     * Se usa para regenerar los binarios cuando cambia una plantilla.
+     */
+    public static java.nio.file.Path compilarAJasper(String rutaJrxml, java.nio.file.Path destinoDirectorio)
+            throws Exception {
+        try (InputStream jrxml = new ClassPathResource(rutaJrxml).getInputStream()) {
+            JasperReport reporte = JasperCompileManager.compileReport(jrxml);
+            String nombre = rutaJrxml.substring(rutaJrxml.lastIndexOf('/') + 1).replace(".jrxml", ".jasper");
+            java.nio.file.Path salida = destinoDirectorio.resolve(nombre);
+            JRSaver.saveObject(reporte, salida.toFile());
+            return salida;
         }
     }
 

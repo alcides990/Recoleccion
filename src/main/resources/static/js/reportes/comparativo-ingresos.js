@@ -1,4 +1,5 @@
 import {datePickerInit} from '/js/utils.js';
+import {getReporte} from '/js/modulos.js';
 
 $(function () {
     const meses = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
@@ -149,7 +150,8 @@ $(function () {
         const lista = $('#comparativoEntidadLista');
         const previas = entidadesSeleccionadas();
         const entidades = [...new Set(filas.map(fila => fila.nombre || 'Sin especificar'))].sort();
-        lista.empty();
+        // Se conserva el botón "Deseleccionar" (primer ítem) y solo se reemplazan las casillas.
+        lista.children().not(':has(.deseleccionar-todos)').remove();
         entidades.forEach(function (nombre, indice) {
             const id = 'comparativoEntidad_' + indice;
             const casilla = $('<input>', {type: 'checkbox', id: id, value: nombre, class: 'form-check-input'})
@@ -311,6 +313,16 @@ $(function () {
         redibujarGrafico();
         actualizarTabla();
     });
+    // "Deseleccionar todas": desmarca las casillas y refresca botón, gráfico y tabla.
+    // stopPropagation evita que el clic cierre el dropdown (data-bs-auto-close="outside").
+    $('#comparativoEntidadLista').on('click', '.deseleccionar-todos', function (evento) {
+        evento.preventDefault();
+        evento.stopPropagation();
+        $('#comparativoEntidadLista input[type=checkbox]').prop('checked', false);
+        actualizarResumenEntidades();
+        redibujarGrafico();
+        actualizarTabla();
+    });
     $('#comparativoVerPdf').on('click', verEnPdf);
     cargarComparativo();
 
@@ -325,7 +337,10 @@ $(function () {
         }
         const datos = parametros();
         datos.metrica = $('#comparativoMetrica').val();
-        datos.entidades = entidadesSeleccionadas();
-        window.open('/reporte/ingresos-v2/comparativo/pdf?' + $.param(datos, true), '_blank');
+        // Lista separada por comas: objectToQueryString no serializa arreglos.
+        datos.entidades = entidadesSeleccionadas().join(',');
+        // Misma ventana emergente centrada que los demás reportes (getReporte).
+        getReporte(datos, '/reporte/ingresos-v2/comparativo/pdf', '#mensajeComparativoIngresos',
+                $('#comparativoVerPdf'));
     }
 });

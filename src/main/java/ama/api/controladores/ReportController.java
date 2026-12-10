@@ -258,7 +258,8 @@ public class ReportController {
             @RequestParam("ingresos-hasta") String hasta,
             @RequestParam(name = "codigoCobrador", required = false, defaultValue = "0") Integer codigoCobrador,
             @RequestParam(name = "codigoSerie", required = false, defaultValue = "0") Integer codigoSerie,
-            @RequestParam(name = "codigoComision", required = false, defaultValue = "0") Integer codigoComision)
+            @RequestParam(name = "codigoComision", required = false) String codigosComision,
+            @RequestParam(name = "codigoCobradores", required = false) String codigosCobrador)
             throws JRException, IOException, SQLException {
         Map<String, Object> parametro = new HashMap<>();
         String nombre = "Ingresos por zona";
@@ -272,15 +273,44 @@ public class ReportController {
             nombre = "Ingresos por cobrador";
             ruta = "reportes/ingresosPorCobrador.jasper";
         } else if (grupo.equals("comision")) {
-            Comision comision = comisionService.encontrar(new Comision(codigoComision));
-            if (comision == null) {
-                return ResponseEntity.status(HttpStatus.CONFLICT)
-                        .body(Map.of("mensaje", "Seleccione una comision valida."));
+            String comisionesSeleccionadas = "Todas las comisiones";
+            if (codigosComision != null && !codigosComision.isBlank()) {
+                List<Integer> codigos = java.util.Arrays.stream(codigosComision.split(","))
+                        .map(String::trim).filter(s -> !s.isEmpty()).map(Integer::valueOf).toList();
+                List<String> nombres = new java.util.ArrayList<>();
+                for (Integer codigo : codigos) {
+                    Comision comision = comisionService.encontrar(new Comision(codigo));
+                    if (comision == null) {
+                        return ResponseEntity.status(HttpStatus.CONFLICT)
+                                .body(Map.of("mensaje", "Seleccione comisiones válidas."));
+                    }
+                    nombres.add(comision.getNombreComision());
+                }
+                comisionesSeleccionadas = String.join(", ", nombres);
+                codigosComision = codigos.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
             }
-            nombre = "Comisiones - " + comision.getNombreComision();
+            String cobradoresSeleccionados = "Todos los cobradores";
+            if (codigosCobrador != null && !codigosCobrador.isBlank()) {
+                List<Integer> codigos = java.util.Arrays.stream(codigosCobrador.split(","))
+                        .map(String::trim).filter(s -> !s.isEmpty()).map(Integer::valueOf).toList();
+                List<String> nombres = new java.util.ArrayList<>();
+                for (Integer codigo : codigos) {
+                    Cobrador cobrador = servicioCobrador.encontrar(new Cobrador(codigo));
+                    if (cobrador == null) {
+                        return ResponseEntity.status(HttpStatus.CONFLICT)
+                                .body(Map.of("mensaje", "Seleccione cobradores válidos."));
+                    }
+                    nombres.add(cobrador.getNombreCompleto());
+                }
+                cobradoresSeleccionados = String.join(", ", nombres);
+                codigosCobrador = codigos.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+            }
+            nombre = "Comisiones - " + comisionesSeleccionadas;
             ruta = RUTA_COMISIONES;
-            parametro.put("codigoComision", codigoComision);
-            parametro.put("comisionSeleccionada", comision.getNombreComision());
+            parametro.put("codigoComisiones", codigosComision == null ? "" : codigosComision);
+            parametro.put("comisionSeleccionada", comisionesSeleccionadas);
+            parametro.put("codigoCobradores", codigosCobrador == null ? "" : codigosCobrador);
+            parametro.put("cobradorSeleccionado", cobradoresSeleccionados);
         } else if (grupo.equals("seguimiento")) {
             String nombreCobrador = "Todos los cobradores";
             if (codigoCobrador != 0) {
@@ -292,7 +322,7 @@ public class ReportController {
                 nombreCobrador = cobrador.getNombreCompleto();
             }
             nombre = "Seguimiento de cobranza - " + nombreCobrador;
-            ruta = "reportes/seguimientoCobrador.jrxml";
+            ruta = "reportes/seguimientoCobrador.jasper";
             parametro.put("codigoCobrador", codigoCobrador);
             parametro.put("codigoSerie", codigoSerie);
             parametro.put("cobrador", nombreCobrador);

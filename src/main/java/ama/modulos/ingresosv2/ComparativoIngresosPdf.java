@@ -133,8 +133,8 @@ public final class ComparativoIngresosPdf {
         parametros.put("diferencia", formato(totalA - totalB, cantidad));
 
         JasperReport reporte;
-        try (var plantilla = new ClassPathResource("reportes/comparativoIngresos.jrxml").getInputStream()) {
-            reporte = JasperCompileManager.compileReport(plantilla);
+        try (var plantilla = new ClassPathResource("reportes/comparativoIngresos.jasper").getInputStream()) {
+            reporte = (JasperReport) net.sf.jasperreports.engine.util.JRLoader.loadObject(plantilla);
         }
         var impresion = JasperFillManager.fillReport(reporte, parametros, new JRBeanCollectionDataSource(filas));
         return JasperExportManager.exportReportToPdf(impresion);

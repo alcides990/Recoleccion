@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <jasperReport xmlns="http://jasperreports.sourceforge.net/jasperreports" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://jasperreports.sourceforge.net/jasperreports http://jasperreports.sourceforge.net/xsd/jasperreport.xsd" name="comisionesPorCobrador" pageWidth="595" pageHeight="842" columnWidth="555" leftMargin="20" rightMargin="20" topMargin="20" bottomMargin="20" whenNoDataType="AllSectionsNoDetail">
     <parameter name="codigoSucursal" class="java.lang.Integer"/>
-    <parameter name="codigoComision" class="java.lang.Integer"/>
+    <parameter name="codigoComisiones" class="java.lang.String"/>
     <parameter name="comisionSeleccionada" class="java.lang.String"/>
+    <parameter name="codigoCobradores" class="java.lang.String"/>
+    <parameter name="cobradorSeleccionado" class="java.lang.String"/>
     <parameter name="desde" class="java.lang.String"/>
     <parameter name="hasta" class="java.lang.String"/>
     <queryString language="SQL"><![CDATA[
@@ -18,12 +20,13 @@ SELECT cob.codigo_cobrador AS codigoCobrador,
                      AND cob.codigo_sucursal = comp.codigo_sucursal
   JOIN comisiones com ON com.codigo_comision = comp.codigo_comision
  WHERE comp.codigo_sucursal = $P{codigoSucursal}
-   AND comp.codigo_comision = $P{codigoComision}
+   AND ($P{codigoComisiones} = '' OR FIND_IN_SET(comp.codigo_comision, $P{codigoComisiones}) > 0)
+   AND ($P{codigoCobradores} = '' OR FIND_IN_SET(comp.codigo_cobrador, $P{codigoCobradores}) > 0)
    AND comp.codigo_estado = 1
    AND DATE(comp.fecha_pago) BETWEEN $P{desde} AND $P{hasta}
- GROUP BY cob.codigo_cobrador, cob.nombre, cob.apellido,
-          com.codigo_comision, com.nombre_comision, com.comision
- ORDER BY cobrador, porcentajeComision
+ GROUP BY com.codigo_comision, com.nombre_comision, com.comision,
+          cob.codigo_cobrador, cob.nombre, cob.apellido
+ ORDER BY com.nombre_comision, porcentajeComision, cobrador
     ]]></queryString>
     <field name="codigoCobrador" class="java.lang.Integer"/>
     <field name="cobrador" class="java.lang.String"/>
@@ -35,32 +38,65 @@ SELECT cob.codigo_cobrador AS codigoCobrador,
     <variable name="totalComprobantes" class="java.lang.Long" calculation="Sum"><variableExpression><![CDATA[$F{cantidadComprobantes}]]></variableExpression></variable>
     <variable name="totalCobradoGeneral" class="java.math.BigDecimal" calculation="Sum"><variableExpression><![CDATA[$F{totalCobrado}]]></variableExpression></variable>
     <variable name="totalComisionGeneral" class="java.math.BigDecimal" calculation="Sum"><variableExpression><![CDATA[$F{importeComision}]]></variableExpression></variable>
+    <variable name="subtotalFacturasComision" class="java.lang.Long" resetType="Group" resetGroup="comision" calculation="Sum"><variableExpression><![CDATA[$F{cantidadComprobantes}]]></variableExpression></variable>
+    <variable name="subtotalCobradoComision" class="java.math.BigDecimal" resetType="Group" resetGroup="comision" calculation="Sum"><variableExpression><![CDATA[$F{totalCobrado}]]></variableExpression></variable>
+    <variable name="subtotalImporteComision" class="java.math.BigDecimal" resetType="Group" resetGroup="comision" calculation="Sum"><variableExpression><![CDATA[$F{importeComision}]]></variableExpression></variable>
+    <group name="comision" isStartNewPage="false">
+        <groupExpression><![CDATA[$F{nombreComision} + " " + $F{porcentajeComision}]]></groupExpression>
+        <groupHeader>
+            <band height="26">
+                <textField><reportElement x="0" y="4" width="555" height="20"/><textElement><font size="10" isBold="true"/></textElement><textFieldExpression><![CDATA["Comision: " + $F{nombreComision} + " (" + $F{porcentajeComision} + "%)"]]></textFieldExpression></textField>
+            </band>
+        </groupHeader>
+        <groupFooter>
+            <band height="20">
+                <line><reportElement x="0" y="0" width="555" height="1"/></line>
+                <staticText><reportElement x="0" y="2" width="205" height="16"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[SUBTOTAL COMISION]]></text></staticText>
+                <textField pattern="#,##0"><reportElement x="205" y="2" width="65" height="16"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$V{subtotalFacturasComision}]]></textFieldExpression></textField>
+                <textField pattern="#,##0"><reportElement x="270" y="2" width="105" height="16"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$V{subtotalCobradoComision}]]></textFieldExpression></textField>
+                <textField pattern="#,##0"><reportElement x="450" y="2" width="105" height="16"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$V{subtotalImporteComision}]]></textFieldExpression></textField>
+            </band>
+        </groupFooter>
+    </group>
     <title>
-        <band height="78">
+        <band height="92" splitType="Stretch">
             <staticText><reportElement x="0" y="0" width="555" height="22"/><textElement textAlignment="Center"><font size="15" isBold="true"/></textElement><text><![CDATA[REPORTE DE COMISIONES POR COBRADOR]]></text></staticText>
             <textField><reportElement x="0" y="25" width="555" height="16"/><textElement textAlignment="Center"><font size="10" isBold="true"/></textElement><textFieldExpression><![CDATA["Comision: " + $P{comisionSeleccionada}]]></textFieldExpression></textField>
-            <textField><reportElement x="0" y="43" width="555" height="16"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA["Periodo: " + $P{desde} + " al " + $P{hasta}]]></textFieldExpression></textField>
-            <textField pattern="dd/MM/yyyy HH:mm"><reportElement x="390" y="60" width="165" height="12"/><textElement textAlignment="Right"><font size="8"/></textElement><textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression></textField>
-            <line><reportElement x="0" y="74" width="555" height="1"/></line>
+            <textField isStretchWithOverflow="true" isBlankWhenNull="true">
+                <reportElement positionType="Float" stretchType="RelativeToTallestObject" x="0" y="41" width="555" height="16"/>
+                <textElement textAlignment="Center"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["Cobrador: " + $P{cobradorSeleccionado}]]></textFieldExpression>
+            </textField>
+            <textField>
+                <reportElement positionType="Float" stretchType="RelativeToTallestObject" x="0" y="57" width="555" height="16"/>
+                <textElement textAlignment="Center"><font size="9"/></textElement>
+                <textFieldExpression><![CDATA["Periodo: " + $P{desde} + " al " + $P{hasta}]]></textFieldExpression>
+            </textField>
+            <textField pattern="dd/MM/yyyy HH:mm">
+                <reportElement positionType="Float" x="390" y="74" width="165" height="12"/>
+                <textElement textAlignment="Right"><font size="8"/></textElement>
+                <textFieldExpression><![CDATA[new java.util.Date()]]></textFieldExpression>
+            </textField>
+            <line><reportElement positionType="Float" x="0" y="88" width="555" height="1"/></line>
         </band>
     </title>
     <columnHeader>
-        <band height="32">
-            <staticText><reportElement x="0" y="5" width="205" height="20"/><textElement><font size="9" isBold="true"/></textElement><text><![CDATA[COBRADOR]]></text></staticText>
-            <staticText><reportElement x="205" y="5" width="65" height="20"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><text><![CDATA[FACTURAS]]></text></staticText>
-            <staticText><reportElement x="270" y="5" width="105" height="20"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><text><![CDATA[TOTAL COBRADO]]></text></staticText>
-            <staticText><reportElement x="375" y="5" width="75" height="20"/><textElement textAlignment="Center"><font size="9" isBold="true"/></textElement><text><![CDATA[COMISION]]></text></staticText>
-            <staticText><reportElement x="450" y="5" width="105" height="20"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><text><![CDATA[IMP. COMISION]]></text></staticText>
-            <line><reportElement x="0" y="29" width="555" height="1"/></line>
+        <band height="22">
+            <staticText><reportElement mode="Opaque" x="0" y="0" width="205" height="20" backcolor="#E9ECEF"/><textElement verticalAlignment="Middle"><font size="9" isBold="true"/></textElement><text><![CDATA[COBRADOR]]></text></staticText>
+            <staticText><reportElement mode="Opaque" x="205" y="0" width="65" height="20" backcolor="#E9ECEF"/><textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement><text><![CDATA[FACTURAS]]></text></staticText>
+            <staticText><reportElement mode="Opaque" x="270" y="0" width="105" height="20" backcolor="#E9ECEF"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement><text><![CDATA[TOTAL COBRADO]]></text></staticText>
+            <staticText><reportElement mode="Opaque" x="375" y="0" width="75" height="20" backcolor="#E9ECEF"/><textElement textAlignment="Center" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement><text><![CDATA[COMISION]]></text></staticText>
+            <staticText><reportElement mode="Opaque" x="450" y="0" width="105" height="20" backcolor="#E9ECEF"/><textElement textAlignment="Right" verticalAlignment="Middle"><font size="9" isBold="true"/></textElement><text><![CDATA[IMP. COMISION]]></text></staticText>
         </band>
     </columnHeader>
     <detail>
-        <band height="25">
-            <textField textAdjust="ScaleFont"><reportElement x="0" y="2" width="205" height="20"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{cobrador}]]></textFieldExpression></textField>
-            <textField pattern="#,##0"><reportElement x="205" y="2" width="65" height="20"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[$F{cantidadComprobantes}]]></textFieldExpression></textField>
-            <textField pattern="#,##0"><reportElement x="270" y="2" width="105" height="20"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[$F{totalCobrado}]]></textFieldExpression></textField>
-            <textField pattern="#,##0.##'%'"><reportElement x="375" y="2" width="75" height="20"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[$F{porcentajeComision}]]></textFieldExpression></textField>
-            <textField pattern="#,##0"><reportElement x="450" y="2" width="105" height="20"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{importeComision}]]></textFieldExpression></textField>
+        <band height="18">
+            <textField textAdjust="ScaleFont"><reportElement x="0" y="1" width="205" height="16"/><textElement><font size="9"/></textElement><textFieldExpression><![CDATA[$F{cobrador}]]></textFieldExpression></textField>
+            <textField pattern="#,##0"><reportElement x="205" y="1" width="65" height="16"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[$F{cantidadComprobantes}]]></textFieldExpression></textField>
+            <textField pattern="#,##0"><reportElement x="270" y="1" width="105" height="16"/><textElement textAlignment="Right"><font size="9"/></textElement><textFieldExpression><![CDATA[$F{totalCobrado}]]></textFieldExpression></textField>
+            <textField pattern="#,##0.##'%'"><reportElement x="375" y="1" width="75" height="16"/><textElement textAlignment="Center"><font size="9"/></textElement><textFieldExpression><![CDATA[$F{porcentajeComision}]]></textFieldExpression></textField>
+            <textField pattern="#,##0"><reportElement x="450" y="1" width="105" height="16"/><textElement textAlignment="Right"><font size="9" isBold="true"/></textElement><textFieldExpression><![CDATA[$F{importeComision}]]></textFieldExpression></textField>
+            <line><reportElement x="0" y="17" width="555" height="1" forecolor="#D0D4D9"/><graphicElement><pen lineWidth="0.5"/></graphicElement></line>
         </band>
     </detail>
     <summary>

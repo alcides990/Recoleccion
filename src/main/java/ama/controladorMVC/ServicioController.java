@@ -711,7 +711,7 @@ public class ServicioController {
 
         Reporte reporte = Reporte.builder()
                 .conexion(dataSource.getConnection())
-                .ruta("reportes/extractoCuenta.jrxml")
+                .ruta("reportes/extractoCuenta.jasper")
                 .nombre("ExtractoCuenta")
                 .parametros(parametros)
                 .build();

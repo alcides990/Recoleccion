@@ -13,6 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
@@ -170,6 +171,28 @@ public class IngresoReporteControllerV2 {
      * PDF del comparativo en una ventana nueva, igual que el resto de reportes. Usa los mismos
      * datos que la pantalla y aplica la selección de entidades y la métrica elegidas.
      */
+    @PostMapping("/comparativo/pdf")
+    @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
+    public ResponseEntity<byte[]> comparativoPdfPost(
+            @RequestParam(defaultValue = "mes") String tipo,
+            @RequestParam(defaultValue = "ZONA") String agrupacion,
+            @RequestParam(required = false) Integer anioA,
+            @RequestParam(required = false) Integer mesA,
+            @RequestParam(required = false) Integer anioB,
+            @RequestParam(required = false) Integer mesB,
+            @RequestParam(required = false) LocalDate desdeA,
+            @RequestParam(required = false) LocalDate hastaA,
+            @RequestParam(required = false) LocalDate desdeB,
+            @RequestParam(required = false) LocalDate hastaB,
+            @RequestParam(required = false) String entidades,
+            @RequestParam(defaultValue = "importe") String metrica)
+            throws net.sf.jasperreports.engine.JRException, java.io.IOException {
+        List<String> lista = entidades == null || entidades.isBlank() ? List.of()
+                : java.util.Arrays.stream(entidades.split(",")).map(String::trim).toList();
+        return comparativoPdf(tipo, agrupacion, anioA, mesA, anioB, mesB, desdeA, hastaA, desdeB, hastaB,
+                lista, metrica);
+    }
+
     @GetMapping("/comparativo/pdf")
     @PreAuthorize("hasAnyAuthority('ROOT','ADMINISTRADOR','SUPERVISOR')")
     public ResponseEntity<byte[]> comparativoPdf(
