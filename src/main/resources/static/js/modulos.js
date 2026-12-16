@@ -270,6 +270,15 @@ function objectToQueryString(obj) {
     return Object.keys(obj).map(key => `${encodeURIComponent(key)}=${encodeURIComponent(obj[key])}`).join('&');
 }
 
+/** Extrae el nombre de archivo de un Content-Disposition (filename="..."). */
+function nombreDesdeDisposicion(cabecera) {
+    if (!cabecera) {
+        return null;
+    }
+    const coincidencia = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(cabecera);
+    return coincidencia ? decodeURIComponent(coincidencia[1].trim()) : null;
+}
+
 export function getReporte(datos, url, contenedorAlertas = '#contenedor-alertas', boton = null) {
     const cuerpo = objectToQueryString(datos);
     const token = $("#token").val();
@@ -314,13 +323,16 @@ export function getReporte(datos, url, contenedorAlertas = '#contenedor-alertas'
         if (response.ok && contentType.includes('application/pdf')) {
             const reporte = await response.blob();
             const reporteUrl = URL.createObjectURL(reporte);
+            const nombreArchivo = nombreDesdeDisposicion(response.headers.get('content-disposition'))
+                    || `reporte_${Date.now()}.pdf`;
             const ancho = Math.min(1200, Math.round(window.screen.availWidth * 0.88));
             const alto = Math.min(900, Math.round(window.screen.availHeight * 0.88));
             const izquierda = Math.max(0, Math.round((window.screen.availWidth - ancho) / 2));
             const arriba = Math.max(0, Math.round((window.screen.availHeight - alto) / 2));
             const opcionesVentana = `popup=yes,width=${ancho},height=${alto},left=${izquierda},top=${arriba},resizable=yes,scrollbars=yes`;
-            const nombreVentana = `reporte_${Date.now()}`;
-            const visorPdf = window.open(reporteUrl, nombreVentana, opcionesVentana);
+            // Ventana propia con título: el PDF se muestra dentro y la pestaña lleva el nombre del archivo.
+            // Un blob directo no permite fijar el título; por eso se muestra en un <embed>.
+            const visorPdf = window.open('', `reporte_${Date.now()}`, opcionesVentana);
             if (!visorPdf) {
                 URL.revokeObjectURL(reporteUrl);
                 mostrarAlerta({
@@ -332,6 +344,13 @@ export function getReporte(datos, url, contenedorAlertas = '#contenedor-alertas'
                 });
                 return false;
             }
+            visorPdf.document.title = nombreArchivo.replace(/\.pdf$/i, '');
+            visorPdf.document.body.style.margin = '0';
+            const embed = visorPdf.document.createElement('embed');
+            embed.src = reporteUrl;
+            embed.type = 'application/pdf';
+            embed.style.cssText = 'width:100%;height:100vh;';
+            visorPdf.document.body.appendChild(embed);
             try {
                 visorPdf.resizeTo(ancho, alto);
                 visorPdf.moveTo(izquierda, arriba);
