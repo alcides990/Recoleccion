@@ -103,6 +103,36 @@ class ReportesPdfCaracterizacionTest {
     }
 
     @Test
+    void extractoDeCuentaSeDescargaConNombreDeLaCuenta() throws Exception {
+        // El archivo debe llamarse extracto-<cuenta>.pdf para que el usuario lo reconozca al guardarlo.
+        var resultado = mockMvc.perform(post("/servicio/extractoCuenta")
+                        .with(csrf())
+                        .param("cuentaCorriente", "31-0001-01")
+                        .session(sesionRoot()))
+                .andExpect(status().isOk())
+                .andReturn();
+        String disposicion = resultado.getResponse().getHeader("Content-Disposition");
+        assertThat(disposicion).contains("extracto-31-0001-01.pdf");
+    }
+
+    @Test
+    void comisionesSeDescargaConNombreComision() throws Exception {
+        // El nombre del PDF de comisiones es solo "comision", sin listar las comisiones elegidas.
+        var resultado = mockMvc.perform(post("/reporte/ingresos")
+                        .with(csrf())
+                        .param("grupo", "comision")
+                        .param("ingresos-desde", "2026-12-01")
+                        .param("ingresos-hasta", "2026-12-10")
+                        .param("codigoComision", "")
+                        .param("codigoCobradores", "")
+                        .session(sesionRoot()))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(resultado.getResponse().getHeader("Content-Disposition"))
+                .contains("filename=\"comision.pdf\"");
+    }
+
+    @Test
     void extractoDeCuentaDevuelvePdf() throws Exception {
         // Cuenta real de la base de pruebas (la misma que usa la pantalla de servicio).
         pdf(mockMvc.perform(post("/servicio/extractoCuenta")
