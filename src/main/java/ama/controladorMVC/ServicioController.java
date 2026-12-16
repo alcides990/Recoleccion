@@ -712,7 +712,7 @@ public class ServicioController {
         Reporte reporte = Reporte.builder()
                 .conexion(dataSource.getConnection())
                 .ruta("reportes/extractoCuenta.jasper")
-                .nombre("ExtractoCuenta")
+                .nombre(ama.utilerias.NombreArchivoReporte.de("extracto", cuentaCorriente))
                 .parametros(parametros)
                 .build();
         return new ReportGenerator().getReporte(reporte);

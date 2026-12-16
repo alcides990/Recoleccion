@@ -223,13 +223,30 @@ public class IngresoReporteControllerV2 {
                 .contentType(org.springframework.http.MediaType.APPLICATION_PDF)
                 .header(org.springframework.http.HttpHeaders.CONTENT_DISPOSITION,
                         org.springframework.http.ContentDisposition.inline()
-                                .filename("comparativo-ingresos.pdf").build().toString())
+                                .filename(ama.utilerias.NombreArchivoReporte.de("comparativo",
+                                        periodoDelNombre(tipo, anioA, mesA, desdeA, hastaA)) + ".pdf").build().toString())
                 .body(pdf);
     }
 
     private IngresoComparativoFilaV2 filaComparativo(IngresoComparativoProjectionV2 fila) {
         return new IngresoComparativoFilaV2(fila.getSerie(), fila.getPeriodo(), fila.getNombre(),
                 fila.getImporte(), fila.getCantidad());
+    }
+
+    /** Dato del nombre del PDF según el periodo: año, mes o rango de fechas. Nunca nulo. */
+    static String periodoDelNombre(String tipo, Integer anioA, Integer mesA, LocalDate desdeA, LocalDate hastaA) {
+        if ("anio".equals(tipo)) {
+            return String.valueOf(anioA == null ? LocalDate.now().getYear() : anioA);
+        }
+        if ("mes".equals(tipo)) {
+            YearMonth mes = YearMonth.of(anioA == null ? LocalDate.now().getYear() : anioA,
+                    mesA == null ? LocalDate.now().getMonthValue() : mesA);
+            return mes.toString();
+        }
+        if (desdeA == null || hastaA == null) {
+            return LocalDate.now().toString();
+        }
+        return desdeA + "-" + hastaA;
     }
 
     private PeriodosComparacion resolverPeriodos(String tipo, Integer anioA, Integer mesA, Integer anioB,

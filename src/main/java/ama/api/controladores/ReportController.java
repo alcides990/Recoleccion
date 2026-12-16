@@ -38,6 +38,7 @@ import ama.servicio.SerieService;
 import ama.servicio.ComisionService;
 import ama.servicio.SucursalService;
 import ama.servicio.TipoComprobanteService;
+import ama.utilerias.NombreArchivoReporte;
 import ama.utilerias.ReportGenerator;
 import ama.utilerias.Reporte;
 import jakarta.servlet.http.HttpSession;
@@ -156,7 +157,7 @@ public class ReportController {
         parametro.put("hasta", hasta);
         Reporte reporte = Reporte.builder()
                 .conexion(dataSource.getConnection())
-                .nombre("Detalle Zona")
+                .nombre(NombreArchivoReporte.de("detalle-zona", String.valueOf(codigoZona)))
                 .ruta("reportes/detalleZona.jasper")
                 .parametros(parametro)
                 .build();
@@ -223,7 +224,7 @@ public class ReportController {
 
         Reporte reporte = Reporte.builder()
                 .conexion(dataSource.getConnection())
-                .nombre("Facturas omitidas")
+                .nombre(NombreArchivoReporte.de("facturas-omitidas", String.valueOf(codigoSerie)))
                 .ruta("reportes/facturasOmitidas.jasper")
                 .parametros(parametros)
                 .build();
@@ -244,7 +245,7 @@ public class ReportController {
         parametro.put("hasta", hasta);
         Reporte reporte = Reporte.builder()
                 .conexion(dataSource.getConnection())
-                .nombre("Detalle Manzana")
+                .nombre(NombreArchivoReporte.de("detalle-manzana", String.valueOf(manzana)))
                 .ruta("reportes/detalleManzana.jasper")
                 .parametros(parametro)
                 .build();
@@ -262,7 +263,7 @@ public class ReportController {
             @RequestParam(name = "codigoCobradores", required = false) String codigosCobrador)
             throws JRException, IOException, SQLException {
         Map<String, Object> parametro = new HashMap<>();
-        String nombre = "Ingresos por zona";
+        String nombre = NombreArchivoReporte.de("ingresos-zona", desde + "-" + hasta);
         parametro.put("desde", desde);
         parametro.put("hasta", hasta);
         parametro.put("codigoSucursal", getSucursalSession().getCodigoSucursal());
@@ -270,7 +271,7 @@ public class ReportController {
         if (grupo.equals("zona")) {
             ruta = "reportes/ingresosPorZona.jasper";
         } else if (grupo.equals("cob")) {
-            nombre = "Ingresos por cobrador";
+            nombre = NombreArchivoReporte.de("ingresos-cobrador", desde + "-" + hasta);
             ruta = "reportes/ingresosPorCobrador.jasper";
         } else if (grupo.equals("comision")) {
             String comisionesSeleccionadas = "Todas las comisiones";
@@ -305,7 +306,7 @@ public class ReportController {
                 cobradoresSeleccionados = String.join(", ", nombres);
                 codigosCobrador = codigos.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
             }
-            nombre = "Comisiones - " + comisionesSeleccionadas;
+            nombre = NombreArchivoReporte.de("comision", null);
             ruta = RUTA_COMISIONES;
             parametro.put("codigoComisiones", codigosComision == null ? "" : codigosComision);
             parametro.put("comisionSeleccionada", comisionesSeleccionadas);
@@ -321,7 +322,7 @@ public class ReportController {
                 }
                 nombreCobrador = cobrador.getNombreCompleto();
             }
-            nombre = "Seguimiento de cobranza - " + nombreCobrador;
+            nombre = NombreArchivoReporte.de("seguimiento", nombreCobrador);
             ruta = "reportes/seguimientoCobrador.jasper";
             parametro.put("codigoCobrador", codigoCobrador);
             parametro.put("codigoSerie", codigoSerie);
@@ -382,7 +383,7 @@ public class ReportController {
 
         Reporte reporte = Reporte.builder()
                 .conexion(dataSource.getConnection())
-                .nombre("Cobranza por categoria")
+                .nombre(NombreArchivoReporte.de("cobranza-categoria", agrupacionNormalizada))
                 .ruta("reportes/cobranzaPorCategoria.jasper")
                 .parametros(parametros)
                 .build();
@@ -415,7 +416,7 @@ public class ReportController {
 
         Reporte reporte = Reporte.builder()
                 .conexion(dataSource.getConnection())
-                .nombre("Servicios por categoria")
+                .nombre(NombreArchivoReporte.de("servicios-categoria", agrupacionNormalizada))
                 .ruta("reportes/usuariosServicioPorCategoria.jasper")
                 .parametros(parametros)
                 .build();
