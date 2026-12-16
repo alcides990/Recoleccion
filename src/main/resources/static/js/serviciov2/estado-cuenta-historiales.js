@@ -1,4 +1,4 @@
-import {datePickerInit} from '/js/modulos.js';
+import {datePickerInit, getReporte} from '/js/modulos.js';
 import {tabuladorFormulario} from '/js/utils.js';
 
 $(function () {
@@ -96,45 +96,10 @@ $(function () {
         });
     });
 
-    $('#btnExtractoPdfHistorial').on('click', async function () {
-        const boton = $(this);
-        const contenidoOriginal = boton.html();
-        const estado = $('#extractoEstadoHistorial');
-        boton.prop('disabled', true).html('<span class="spinner-border spinner-border-sm" aria-hidden="true"></span> <span>Generando…</span>');
-        estado.removeClass('d-none alert-danger alert-success').addClass('alert-info')
-                .html('<i class="fa-solid fa-circle-notch fa-spin"></i> Generando el extracto completo. Espere un momento…');
-        const visorPdf = window.open('', '_blank');
-        if (visorPdf) {
-            visorPdf.document.write('<!doctype html><html><head><title>Generando extracto</title></head><body style="font-family:sans-serif;padding:2rem"><p>Generando extracto PDF…</p></body></html>');
-        }
-        try {
-            const cuerpo = new URLSearchParams({cuentaCorriente: cuentaActual(), _csrf: token});
-            const respuesta = await fetch('/servicio/extractoCuenta', {
-                method: 'POST',
-                headers: {'X-CSRF-TOKEN': token, 'Content-Type': 'application/x-www-form-urlencoded'},
-                body: cuerpo
-            });
-            if (!respuesta.ok) {
-                const tipo = respuesta.headers.get('content-type') || '';
-                const detalle = tipo.includes('json') ? await respuesta.json() : await respuesta.text();
-                throw new Error(typeof detalle === 'string' ? detalle : (detalle.mensaje || detalle.message || 'No se pudo generar el extracto PDF'));
-            }
-            const urlPdf = URL.createObjectURL(await respuesta.blob());
-            if (visorPdf) {
-                visorPdf.location.replace(urlPdf);
-            } else {
-                window.open(urlPdf, '_blank');
-            }
-            setTimeout(() => URL.revokeObjectURL(urlPdf), 60000);
-            estado.removeClass('alert-info').addClass('alert-success')
-                    .html('<i class="fa-solid fa-circle-check"></i> Extracto generado y abierto para visualizar.');
-        } catch (error) {
-            if (visorPdf && !visorPdf.closed) visorPdf.close();
-            estado.removeClass('alert-info').addClass('alert-danger')
-                    .html('<i class="fa-solid fa-triangle-exclamation"></i> ' + escapar(error.message || error));
-        } finally {
-            boton.prop('disabled', false).html(contenidoOriginal);
-        }
+    $('#btnExtractoPdfHistorial').on('click', function () {
+        // Misma ventana emergente y manejo de errores que el resto de reportes.
+        getReporte({cuentaCorriente: cuentaActual()}, '/servicio/extractoCuenta',
+                '#extractoEstadoHistorial', $(this));
     });
 
 });
