@@ -440,7 +440,10 @@ public class FacturacionMovilController {
         if (servicio == null) {
             return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("mensaje", "Servicio no encontrado en su sucursal."));
         }
-        if (entrada.getCantidadPago() == null || entrada.getCantidadPago() <= 0) {
+        /* Convención del sistema (ComprobanteController): período 0 = comprobante anulado. */
+        boolean anulado = ComprobanteAnulado.permitePeriodoEImporteCero(
+                entrada.getCantidadPago() != null && entrada.getCantidadPago() == 0);
+        if (!anulado && (entrada.getCantidadPago() == null || entrada.getCantidadPago() <= 0)) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "La cantidad de meses debe ser mayor que cero."));
         }
         if (entrada.getCodigoPuntoExpedicion() == null || entrada.getCodigoTimbrado() == null
@@ -479,10 +482,11 @@ public class FacturacionMovilController {
         if (recargo < 0) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "El recargo no puede ser negativo."));
         }
-        double total = entrada.getCantidadPago() * estado.getTarifa() + recargo - estado.getSaldoAnterior();
-        // Todo cobro de al menos un período debe cubrir como mínimo una tarifa.
-        total = Math.max(estado.getTarifa(), total);
-        if (total <= 0) {
+        int periodos = entrada.getCantidadPago() == null ? 0 : entrada.getCantidadPago();
+        double total = periodos * estado.getTarifa() + recargo - estado.getSaldoAnterior();
+        // Todo cobro de al menos un período debe cubrir como mínimo una tarifa; un anulado puede quedar en 0.
+        if (periodos > 0) total = Math.max(estado.getTarifa(), total);
+        if (!anulado && total <= 0) {
             return ResponseEntity.badRequest().body(Map.of("mensaje", "El total calculado no es válido."));
         }
         Map<Integer, Double> importesPorMetodo = new LinkedHashMap<>();
@@ -512,7 +516,7 @@ public class FacturacionMovilController {
                 .codigoTipoComprobante(entrada.getCodigoTipoComprobante())
                 .codigoCobrador(entrada.getCodigoCobrador()).codigoComision(entrada.getCodigoComision())
                 .codigoCondicionVenta(entrada.getCodigoCondicionVenta()).fechaPago(LocalDate.now())
-                .pagoHasta(estado.getPagoHasta()).cantidadDeuda(deuda).cantidadPago(entrada.getCantidadPago())
+                .pagoHasta(estado.getPagoHasta()).cantidadDeuda(deuda).cantidadPago(periodos)
                 .codigoCategoria(servicio.getCategoria().getCodigoCategoria()).tarifa(estado.getTarifa())
                 .recargoPago(recargo).saldoAnterior(estado.getSaldoAnterior()).totalImporte(totalCobrado)
                 .detallePago(pagos).build();
