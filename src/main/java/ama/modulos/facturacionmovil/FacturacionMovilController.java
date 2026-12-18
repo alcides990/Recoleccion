@@ -10,6 +10,7 @@ import ama.servicio.NumeradorAutoimpresorService;
 import ama.dominio.EstadoCuenta;
 import ama.dominio.Servicio;
 import ama.dominio.UsuarioSistema;
+import ama.dominio.Cobrador;
 import ama.servicio.CobradorService;
 import ama.servicio.ComisionService;
 import ama.servicio.ComprobanteService;
@@ -367,6 +368,11 @@ public class FacturacionMovilController {
         salida.put("saldoAnterior", estado.getSaldoAnterior());
         salida.put("recargo", estado.getRecargo());
         salida.put("totalDeuda", estado.getTotalDeuda());
+        /* Cobrador de la zona de la manzana: la web lo preselecciona al cargar la cuenta. */
+        Cobrador cobradorZona = servicio.getManzana() == null || servicio.getManzana().getZona() == null
+                ? null : servicio.getManzana().getZona().getCobrador();
+        salida.put("codigoCobrador", CobradorDeCuenta.codigoDe(cobradorZona == null ? null : cobradorZona.getCodigoCobrador()));
+        salida.put("nombreCobrador", cobradorZona == null ? "" : cobradorZona.getNombreCompleto());
         return ResponseEntity.ok(salida);
     }
 
