@@ -18,6 +18,8 @@ public class EmitirFacturaMovilRequest {
     private Integer codigoMetodoPago;
     private Integer cantidadPago;
     private Double recargo;
+    /** Fecha elegida en el DatePicker de Recolección Móvil (ISO yyyy-MM-dd). */
+    private java.time.LocalDate fechaComprobante;
     private List<PagoMovilRequest> pagos;
 
     @Data
